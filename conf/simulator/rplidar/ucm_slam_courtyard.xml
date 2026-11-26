@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<!--
+  World for testing SLAM in NPS with the UCM rover flight plans: a 16 m x 16 m
+  courtyard around waypoint STDBY (-1.2, -14.4), where the Standby block drives
+  an ellipse of 3 m. Posts and a box placed asymmetrically, off the path, so
+  that no two places look alike.
+  Metres, ENU from the flight plan origin: x = east, y = north.
+-->
+<rplidar_world>
+  <!-- courtyard walls, with a 3 m gate on the north side -->
+  <polygon closed="false">
+    <point x="-3.0" y="-6.4"/>
+    <point x="-9.2" y="-6.4"/>
+    <point x="-9.2" y="-22.4"/>
+    <point x="6.8" y="-22.4"/>
+    <point x="6.8" y="-6.4"/>
+    <point x="0.0" y="-6.4"/>
+  </polygon>
+
+  <!-- posts -->
+  <circle x="3.6" y="-12.0" r="0.25"/>
+  <circle x="-5.6" y="-17.6" r="0.25"/>
+  <circle x="-4.4" y="-9.6" r="0.35"/>
+  <circle x="1.0" y="-14.0" r="0.20"/>
+
+  <!-- 1.5 m x 1 m box in the south-east corner -->
+  <polygon>
+    <point x="2.5" y="-20.0"/>
+    <point x="4.0" y="-20.0"/>
+    <point x="4.0" y="-19.0"/>
+    <point x="2.5" y="-19.0"/>
+  </polygon>
+</rplidar_world>

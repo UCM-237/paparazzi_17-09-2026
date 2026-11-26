@@ -1747,11 +1747,76 @@
     </message>
     -->
     
-    <!-- 183 is free -->
-    <!-- 184 is free -->
-    <!-- 185 is free -->
-    <!-- 186 is free -->
-    <!-- 187 is free -->
+    <message name="RPLIDAR" id="183">
+      <description>
+        RPLIDAR 2D lidar: state of the driver and minimum distance per sector
+        of the last revolution. Sector i is centred on i*360/n deg in the body
+        frame (0 = front, clockwise); 0 = no return.
+      </description>
+      <field name="status" type="uint8" values="INIT|STOPPING|WAIT_SCAN|SCANNING"/>
+      <field name="scan_freq" type="float" unit="Hz">revolutions per second</field>
+      <field name="nb_points" type="uint16">valid points in the last revolution</field>
+      <field name="nb_revs" type="uint32">revolutions received</field>
+      <field name="sync_errors" type="uint32">bytes dropped to resynchronise</field>
+      <field name="restarts" type="uint16">scan restarts after a timeout</field>
+      <field name="distances" type="uint16[]" unit="mm">min distance per sector</field>
+    </message>
+
+    <message name="RPLIDAR_SCAN" id="184">
+      <description>
+        One chunk of a complete RPLIDAR revolution, for offline SLAM. A scan is
+        nb_chunks messages with the same scan_id; bin i is centred on
+        i*360/nb_bins deg in the body frame (0 = front, clockwise), minimum
+        distance of the revolution in that bin, 0 = no return.
+      </description>
+      <field name="scan_id" type="uint16">increases by one per sent scan</field>
+      <field name="stamp" type="uint32" unit="ms">autopilot time at the end of the revolution</field>
+      <field name="duration" type="uint16" unit="ms">duration of the revolution</field>
+      <field name="chunk" type="uint8">index of this chunk</field>
+      <field name="nb_chunks" type="uint8">chunks of the scan</field>
+      <field name="first_bin" type="uint16">bin of distances[0]</field>
+      <field name="nb_bins" type="uint16">bins of the whole scan</field>
+      <field name="distances" type="uint16[]" unit="mm"/>
+    </message>
+
+    <message name="SLAM_ODOM" id="185">
+      <description>
+        Proprioceptive data for offline SLAM, with the autopilot time of the
+        sensors. yaw_gyro is the integral of the body z gyro since boot
+        (clockwise seen from above, not wrapped): the yaw change between two
+        instants is the difference, so lost messages do not matter.
+      </description>
+      <field name="stamp" type="uint32" unit="ms">autopilot time of the last gyro sample</field>
+      <field name="yaw_gyro" type="float" unit="rad">integrated body z rate</field>
+      <field name="gyro_r" type="float" unit="rad/s">last body z rate</field>
+      <field name="heading" type="float" unit="rad">heading of the state (AHRS/INS), clockwise from north</field>
+      <field name="nb_gyro" type="uint32">gyro samples integrated</field>
+    </message>
+
+    <message name="SLAM_GPS" id="186">
+      <description>Raw GPS fix for offline SLAM, sent once per new fix, with the autopilot time of its reception.</description>
+      <field name="stamp" type="uint32" unit="ms">autopilot time of the fix</field>
+      <field name="tow" type="uint32" unit="ms">GPS time of week</field>
+      <field name="lat" type="int32" unit="1e7deg"/>
+      <field name="lon" type="int32" unit="1e7deg"/>
+      <field name="hmsl" type="int32" unit="mm"/>
+      <field name="gspeed" type="uint16" unit="cm/s">ground speed</field>
+      <field name="course" type="int32" unit="1e7rad">course over ground, clockwise from north</field>
+      <field name="hacc" type="uint32" unit="cm">horizontal accuracy</field>
+      <field name="sacc" type="uint32" unit="cm/s">speed accuracy</field>
+      <field name="fix" type="uint8" values="NONE|NA|2D|3D|DGPS|RTK"/>
+      <field name="num_sv" type="uint8"/>
+      <field name="nb_fix" type="uint32">fixes received</field>
+    </message>
+
+    <message name="SLAM_TRUTH" id="187">
+      <description>Simulation only (NPS): true pose, with the autopilot time, for the evaluation of SLAM.</description>
+      <field name="stamp" type="uint32" unit="ms">autopilot time</field>
+      <field name="east" type="float" unit="m">from the flight plan origin</field>
+      <field name="north" type="float" unit="m">from the flight plan origin</field>
+      <field name="psi" type="float" unit="rad">heading, clockwise from north</field>
+    </message>
+
     <!-- 188 is free -->
     <!-- 189 is free -->
     <!-- 190 is free -->

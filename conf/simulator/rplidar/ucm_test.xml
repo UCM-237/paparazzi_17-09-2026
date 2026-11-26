@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!--
+  Obstacles seen by the simulated RPLIDAR in NPS (module lidar_rplidar).
+  Metres, ENU from the flight plan origin (lat0, lon0): x = east, y = north.
+  Elements: <circle x y r/>, <segment x1 y1 x2 y2/>,
+            <polygon [closed="false"]> <point x y/> ... </polygon>
+  The simulator reads this file again when it changes, without restarting.
+
+  For the UCM flight plans (origin = HOME): the NPS rover starts at HOME
+  facing east, so the post at (3, 0) is 2.7 m in front of it.
+-->
+<rplidar_world>
+  <!-- post in front of the start position -->
+  <circle x="3.0" y="0.0" r="0.3"/>
+
+  <!-- wall to the north of HOME -->
+  <segment x1="-8.0" y1="5.0" x2="8.0" y2="5.0"/>
+
+  <!-- 1 m x 1 m box to the south-west -->
+  <polygon>
+    <point x="-4.0" y="-4.0"/>
+    <point x="-3.0" y="-4.0"/>
+    <point x="-3.0" y="-3.0"/>
+    <point x="-4.0" y="-3.0"/>
+  </polygon>
+
+  <!-- post between waypoints P1 and P2 -->
+  <circle x="-1.5" y="-11.5" r="0.4"/>
+</rplidar_world>

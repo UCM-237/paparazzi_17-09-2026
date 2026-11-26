@@ -1,0 +1,4 @@
+<program command="sw/ground_segment/tmtc/rplidar_shape.py" name="Lidar Scan">
+  <arg flag="-a" constant="@AC_ID"/>
+  <arg flag="--points"/>
+</program>

@@ -1,0 +1,64 @@
+<!DOCTYPE module SYSTEM "module.dtd">
+
+<module name="lidar_rplidar" dir="lidar">
+  <doc>
+    <description>
+      Slamtec RPLIDAR C1 2D lidar on a UART (standard scan, 460800 baud).
+      The driver starts the scan (STOP, SCAN), restarts it after a timeout,
+      and keeps the last revolution as the minimum distance per 1 deg bin and
+      per sector, in the body frame (0 deg = front, clockwise, mm, 0 = no return).
+      The RPLIDAR telemetry message carries the sectors.
+      In NPS the lidar is simulated: the same parser receives the bytes a C1
+      would send for the obstacles of a world file (see rplidar_sim.h).
+      Wiring: lidar TX to the UART RX, lidar RX to the UART TX, 5 V and GND
+      (the C1 UART is 3.3 V).
+    </description>
+    <configure name="RPLIDAR_PORT" value="UART3" description="UART of the lidar"/>
+    <configure name="RPLIDAR_BAUD" value="B460800" description="baudrate (C1: 460800)"/>
+    <configure name="RPLIDAR_SIM_WORLD" value="conf/simulator/rplidar/ucm_test.xml" description="NPS: obstacles file, relative to PAPARAZZI_HOME (the environment variable RPLIDAR_SIM_WORLD overrides it)"/>
+    <define name="RPLIDAR_MOUNT_ANGLE" value="0." description="angle of the lidar 0 deg mark from the rover front, clockwise [deg]"/>
+    <define name="RPLIDAR_MIRROR" value="FALSE|TRUE" description="TRUE if mounted upside down"/>
+    <define name="RPLIDAR_MIN_RANGE" value="0.05" description="ignore closer points [m]"/>
+    <define name="RPLIDAR_NB_BINS" value="360" description="bins of a revolution"/>
+    <define name="RPLIDAR_NB_SECTORS" value="36" description="sectors in the RPLIDAR message"/>
+    <define name="RPLIDAR_SEND_SCAN" value="FALSE|TRUE" description="send whole revolutions (RPLIDAR_SCAN messages, for offline SLAM); add RPLIDAR_SCAN to the telemetry"/>
+    <define name="RPLIDAR_SCAN_CHUNK" value="90" description="bins per RPLIDAR_SCAN message"/>
+    <define name="RPLIDAR_SIM_SCAN_FREQ" value="10." description="NPS: revolutions per second"/>
+    <define name="RPLIDAR_SIM_SAMPLE_RATE" value="5000." description="NPS: samples per second"/>
+    <define name="RPLIDAR_SIM_MAX_RANGE" value="12." description="NPS: maximum range [m]"/>
+    <define name="RPLIDAR_SIM_NOISE" value="0.01" description="NPS: distance noise standard deviation [m]"/>
+  </doc>
+  <dep>
+    <depends>uart</depends>
+  </dep>
+
+  <header>
+    <file name="rplidar.h"/>
+  </header>
+  <init fun="rplidar_init()"/>
+  <periodic fun="rplidar_periodic()" freq="10" autorun="TRUE"/>
+  <event fun="rplidar_event()"/>
+
+  <makefile>
+    <file name="rplidar.c"/>
+    <file name="rplidar_protocol.c"/>
+  </makefile>
+
+  <makefile target="ap">
+    <configure name="RPLIDAR_PORT" default="UART3" case="upper|lower"/>
+    <configure name="RPLIDAR_BAUD" default="B460800"/>
+    <define name="USE_$(RPLIDAR_PORT_UPPER)"/>
+    <define name="$(RPLIDAR_PORT_UPPER)_BAUD" value="$(RPLIDAR_BAUD)"/>
+    <define name="RPLIDAR_PORT" value="$(RPLIDAR_PORT_LOWER)"/>
+  </makefile>
+
+  <makefile target="nps">
+    <configure name="RPLIDAR_SIM_WORLD" default="conf/simulator/rplidar/ucm_test.xml"/>
+    <define name="RPLIDAR_SIM_WORLD" value="$(RPLIDAR_SIM_WORLD)" type="string"/>
+    <raw>
+      nps.CFLAGS  += $(shell pkg-config libxml-2.0 --cflags)
+      nps.LDFLAGS += $(shell pkg-config libxml-2.0 --libs)
+    </raw>
+    <file name="rplidar_sim.c"/>
+  </makefile>
+</module>

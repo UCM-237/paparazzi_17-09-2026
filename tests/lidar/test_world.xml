@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- World of tests/lidar/test_rplidar.c (ENU metres): do not change without updating the expected values -->
+<rplidar_world>
+  <circle x="3.0" y="0.0" r="0.3"/>
+  <segment x1="-8.0" y1="5.0" x2="8.0" y2="5.0"/>
+  <polygon closed="false">
+    <point x="-6.0" y="8.0"/>
+    <point x="-6.0" y="-8.0"/>
+  </polygon>
+</rplidar_world>

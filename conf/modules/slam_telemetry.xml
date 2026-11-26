@@ -1,0 +1,27 @@
+<!DOCTYPE module SYSTEM "module.dtd">
+
+<module name="slam_telemetry" dir="slam">
+  <doc>
+    <description>
+      Telemetry of the raw sensors for offline SLAM, all with the autopilot time:
+      SLAM_ODOM (integral of the body z gyro and state heading), SLAM_GPS (every
+      new GPS fix) and, in NPS, SLAM_TRUTH (true pose). Together with the
+      RPLIDAR_SCAN messages of lidar_rplidar (define RPLIDAR_SEND_SCAN), a log
+      of the server contains what a 2D graph SLAM needs.
+      Add the messages to the telemetry file; SLAM_GPS can be listed with a
+      short period since it is only sent when there is a new fix.
+    </description>
+    <define name="SLAM_TELEMETRY_GYRO_ID" value="ABI_BROADCAST" description="ABI sender of the gyro"/>
+    <define name="SLAM_TELEMETRY_GPS_ID" value="ABI_BROADCAST" description="ABI sender of the GPS"/>
+  </doc>
+  <dep>
+    <depends>imu_common,gps</depends>
+  </dep>
+  <header>
+    <file name="slam_telemetry.h"/>
+  </header>
+  <init fun="slam_telemetry_init()"/>
+  <makefile>
+    <file name="slam_telemetry.c"/>
+  </makefile>
+</module>

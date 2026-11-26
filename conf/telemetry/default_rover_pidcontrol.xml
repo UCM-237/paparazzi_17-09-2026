@@ -47,6 +47,12 @@
       
       <message name="GVF"                    period="0.5"/>
       <message name="LIDAR"                  period="0.05"/>
+      <message name="RPLIDAR"                period="0.5"/>
+      <!-- offline SLAM (Rover_Lidar): 1 scan/s in 4 chunks, gyro 10 Hz, every GPS fix -->
+      <message name="RPLIDAR_SCAN"           period="0.25"/>
+      <message name="SLAM_ODOM"              period="0.1"/>
+      <message name="SLAM_GPS"               period="0.05"/>
+      <message name="SLAM_TRUTH"             period="0.1"/>
       <message name="ROVER_CTRL"             period="0.50"/>
       <!-- <message name="ACTUATORS"	             period="0.50"/> -->
 
