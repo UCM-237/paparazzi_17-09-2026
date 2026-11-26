@@ -180,6 +180,11 @@ void nps_autopilot_run_step(double time)
 
 void sim_overwrite_ahrs(void)
 {
+  // The AHRS (e.g. float_dcm) takes ownership of the attitude and rates in
+  // the state when it is enabled, which silently discards the values below.
+  // Take it back, at every step since the AHRS may be enabled again later.
+  stateSetInputFilter(STATE_INPUT_ATTITUDE, MODULE_NPS_ID);
+  stateSetInputFilter(STATE_INPUT_RATES, MODULE_NPS_ID);
 
   struct FloatQuat quat_f;
   QUAT_COPY(quat_f, fdm.ltp_to_body_quat);

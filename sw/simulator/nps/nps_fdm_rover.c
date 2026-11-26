@@ -64,7 +64,10 @@ static float mu = 0.01;
 void nps_fdm_init(double dt)
 {
   fdm.init_dt = dt; // (1 / simulation freq)
-  fdm.curr_dt = 0.001; // ¿Configurable from GCS?
+  // Integrate with the real step of the simulator (SIM_DT, 5 ms at 100 Hz). With a
+  // fixed 1 ms the positions and heading moved 5 times slower than the speeds and
+  // rates sent to the sensors (GPS, gyro) and to the controllers.
+  fdm.curr_dt = dt;
   fdm.time = dt;
 
   fdm.on_ground = TRUE;
@@ -153,8 +156,15 @@ void nps_fdm_run_step(bool launch __attribute__((unused)), double *commands, int
   double_quat_of_eulers(&fdm.ltp_to_body_quat, &fdm.ltp_to_body_eulers);
 
   // Angular vel & acc
-  fdm.body_ecef_rotvel.r   = phi_d; 
-  fdm.body_ecef_rotaccel.r = phi_dd;
+  // phi is the ENU heading (counter-clockwise) and the body z axis points down,
+  // so the body yaw rate is -phi_d. The simulated gyro reads the inertial rates
+  // (the rotation of the Earth is neglected).
+  fdm.body_ecef_rotvel.p = fdm.body_ecef_rotvel.q = 0.;
+  fdm.body_ecef_rotvel.r   = -phi_d;
+  fdm.body_ecef_rotaccel.p = fdm.body_ecef_rotaccel.q = 0.;
+  fdm.body_ecef_rotaccel.r = -phi_dd;
+  fdm.body_inertial_rotvel = fdm.body_ecef_rotvel;
+  fdm.body_inertial_rotaccel = fdm.body_ecef_rotaccel;
 
 }
 

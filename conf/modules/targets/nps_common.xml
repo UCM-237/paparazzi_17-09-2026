@@ -42,7 +42,9 @@ VPATH += $(PAPARAZZI_HOME)/var/share
     <define name="BARO_PERIODIC_FREQUENCY" value="$(BARO_PERIODIC_FREQUENCY)"/>
     <define name="USE_BARO_BOARD" value="FALSE"/>
     <define name="USE_NPS"/>
-    <flag name="LDFLAGS" value="lm -livy $(shell pcre-config --libs) -lgsl -lgslcblas"/>
+    <!-- GSL static: its soname changes between Ubuntu releases (libgsl.so.27 in 24.04, .28 in 24.10),
+         so a simulator built on the host also runs in the Docker image and the other way round -->
+    <flag name="LDFLAGS" value="lm -livy $(shell pcre-config --libs) -l:libgsl.a -l:libgslcblas.a"/>
     <include name="$(PAPARAZZI_SRC)/sw/simulator"/>
     <include name="$(PAPARAZZI_SRC)/sw/simulator/nps"/>
     <include name="$(PAPARAZZI_HOME)/conf/simulator/nps"/>
