@@ -1,0 +1,41 @@
+<!DOCTYPE module SYSTEM "module.dtd">
+
+<module name="logger_rover_csv" dir="loggers" task="core">
+  <doc>
+    <description>
+      Rover state to a CSV text file on the SD card (ChibiOS boards only).
+
+      One line per period with: time, autopilot mode, GPS fix and number of
+      satellites, ENU position, ground speed, heading, battery voltage and
+      the command vector (cmd_0 ... cmd_N in the airframe commands order).
+      The file is /ROVER/rov_NNNN.LOG; its content is CSV and opens directly
+      in a spreadsheet, Python (pandas) or Matlab.
+
+      Requires logger_sd_chibios (loaded automatically). Logging starts once the
+      SD logger has mounted the card (SDLOG_START_DELAY after boot).
+      It is also the template to copy for your own log files:
+      see doc/CHIBIOS_ROVERS.md.
+    </description>
+    <define name="LOGGER_ROVER_CSV_FREQ" value="10" description="lines per second (default 10)"/>
+    <define name="LOGGER_ROVER_CSV_DIR" value="&quot;ROVER&quot;" description="directory on the SD card"/>
+    <define name="LOGGER_ROVER_CSV_PREFIX" value="&quot;rov_&quot;" description="file name prefix (keep 8.3 names short)"/>
+    <define name="LOGGER_ROVER_CSV_FLUSH_PERIOD" value="2" unit="s" description="data written to the card at least every N s (default 2)"/>
+  </doc>
+  <settings>
+    <dl_settings>
+      <dl_settings name="CSV log">
+        <dl_setting var="logger_rover_csv_enabled" min="0" max="1" step="1" values="PAUSED|LOGGING" shortname="csv" module="loggers/logger_rover_csv"/>
+      </dl_settings>
+    </dl_settings>
+  </settings>
+  <dep>
+    <depends>logger_sd_chibios</depends>
+  </dep>
+  <header>
+    <file name="logger_rover_csv.h"/>
+  </header>
+  <periodic fun="logger_rover_csv_periodic()" freq="LOGGER_ROVER_CSV_FREQ" autorun="TRUE"/>
+  <makefile target="ap">
+    <file name="logger_rover_csv.c"/>
+  </makefile>
+</module>

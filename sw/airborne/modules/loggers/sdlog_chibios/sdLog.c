@@ -238,7 +238,7 @@ SdioError sdLogInit(uint32_t *freeSpaceInKo)
   msgqueue_init(&messagesQueue, &HEAP_DEFAULT, queMbBuffer, SDLOG_QUEUE_BUCKETS);
 #endif
 
-  if (!sdc_lld_is_card_inserted(NULL)) {
+  if (!is_card_inserted(&SDLOG_SDIO)) {
     return   storageStatus = SDLOG_NOCARD;
   }
 

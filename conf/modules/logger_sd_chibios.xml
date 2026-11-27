@@ -9,7 +9,8 @@
       Files are written on a FAT file system using the FatFS library and can be accessed
       by using the autopilot as a mass storage (plug USB while the board is running).
     </description>
-    <configure name="SDLOG_SDIO" value="SDCDx" description="The SDC device which the SD card is connected to. Default: SDCD1"/>
+    <configure name="SDLOG_SPI" value="FALSE|TRUE" description="TRUE when the SD card is wired to a SPI bus instead of SDIO (e.g. Matek F405-WING). The board file gives the bus and chip select (SDLOG_MMC_SPI_*). Default: FALSE, or the board default"/>
+    <configure name="SDLOG_SDIO" value="SDCDx|MMCD1" description="The SDC device which the SD card is connected to. Default: SDCD1 (boards with SDLOG_SPI set it to MMCD1)"/>
     <configure name="SDLOG_LED" value="none|num" description="LED number or 'none' to disable. Default: none"/>
     <define name="SDLOG_START_DELAY" value="30" unit="s" description="Set the delay in seconds before starting the logger. This delay can be used to get plug USB cable and get data without starting a new log. Default: 30s"/>
     <define name="SDLOG_AUTO_FLUSH_PERIOD" value="10" unit="s" description="Data flush period. Shorter period may decrease performances. Default: 10s"/>
@@ -36,6 +37,9 @@
     <configure name="SDLOG_LED" default="none"/>
     <define name="SDLOG_LED" value="$(SDLOG_LED)" cond="ifneq ($(SDLOG_LED),none)"/>
 
+    <!-- SD card interface: SDIO/SDMMC peripheral (default) or SPI bus -->
+    <configure name="SDLOG_SPI" default="FALSE"/>
+
     <!-- SDMMC device -->
     <configure name="SDLOG_SDIO" default="SDCD1" case="upper"/>
     <define name="SDLOG_SDIO" value="$(SDLOG_SDIO_UPPER)"/>
@@ -50,13 +54,16 @@
     <file name="sdlog_chibios/printf.c"/>
     <file name="sdlog_chibios/usb_msd.c"/>
     <file name="sdlog_chibios/usbStorage.c"/>
-    <file_arch name="sdio_arch.c" dir="mcu_periph"/>
+    <file_arch name="sdio_arch.c" dir="mcu_periph" cond="ifeq (,$(findstring $(SDLOG_SPI),1 TRUE true))"/>
+    <file_arch name="sdio_mmc_spi_arch.c" dir="mcu_periph" cond="ifneq (,$(findstring $(SDLOG_SPI),1 TRUE true))"/>
 
     <!-- Configuration -->
     <configure name="SDLOG_USE_RTC" default="TRUE"/>
     <configure name="USE_FATFS" value="TRUE"/>
     <define name="HAL_USE_RTC" value="TRUE" cond="ifeq (,$(findstring $(SDLOG_USE_RTC),0 FALSE))"/>
-    <define name="HAL_USE_SDC" value="TRUE"/>
+    <define name="HAL_USE_SDC" value="TRUE" cond="ifeq (,$(findstring $(SDLOG_SPI),1 TRUE true))"/>
+    <define name="HAL_USE_MMC_SPI" value="TRUE" cond="ifneq (,$(findstring $(SDLOG_SPI),1 TRUE true))"/>
+    <define name="HAL_USE_SPI" value="TRUE" cond="ifneq (,$(findstring $(SDLOG_SPI),1 TRUE true))"/>
     <define name="HAL_USE_USB" value="TRUE"/>
   </makefile>
 </module>

@@ -271,7 +271,13 @@ BUILDDIR := $(AIRCRAFT_BUILD_DIR)/$(TARGET)
 #
 MCU  ?= cortex-m4
 
+# Honour PREFIX (conf/Makefile.local) like the bare-metal toolchain does,
+# so that ChibiOS and libopencm3 targets are built with the same compiler.
+ifneq ($(PREFIX),)
+TRGT = $(PREFIX)
+else
 TRGT = arm-none-eabi-
+endif
 CC   = $(TRGT)gcc
 CPPC = $(TRGT)g++
 # Enable loading with g++ only if you need C++ runtime support.

@@ -566,8 +566,10 @@
 #define SDLOG_BAT_CHAN CONCAT_BOARD_PARAM(ADC_CHANNEL_IN, VBAT_MEAS_ADC_IN)
 // usb led status
 #define SDLOG_USB_LED 2
-//#define SDLOG_USB_VBUS_PORT PAL_PORT(LINE_USB_VBUS) // FIXME
-//#define SDLOG_USB_VBUS_PIN  PAL_PAD(LINE_USB_VBUS)
+// usb vbus detection: PA15 (USB_DETECT_PIN of the INAV MATEKF765 target),
+// already an input with pull-down in board.h
+#define SDLOG_USB_VBUS_PORT GPIOA
+#define SDLOG_USB_VBUS_PIN  PA15
 
 
 /*
