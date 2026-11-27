@@ -12,6 +12,8 @@ This guide is for the UCM rover team. It explains how to configure a rover whose
 - **Part 6** is a reference: files, limits and known problems.
 
 > **Status (Nov 27, 2026).** The Matek F405-WING ChibiOS port and the SD card over SPI compile and the simulation (`nps`) builds, but **they have not yet run on a real board**. Do Part 5 on the bench before putting a rover on the ground with this firmware. Until then, keep using the bare-metal configuration for experiments.
+>
+> **The rovers already configured are not changed.** Their airframes still use the same boards as before (bare metal on the F405 rovers, ChibiOS on Rover\_Satur), and Rover\_Tana and Rover\_Satur build as before. Everything new is in new files, plus small changes to shared files that do not alter those builds (listed in Part 6). The work is in commit `da273bbbe` on the `Jack_the_lad` branch.
 
 ## Part 1. Bare metal or ChibiOS
 
@@ -103,6 +105,15 @@ make AIRCRAFT=Rover_F405_ChibiOS ap.compile
 ```
 
 The result is in `var/aircrafts/<name>/ap/obj/` (`ap.elf`, `ap.bin`), as for Rover\_Satur. A ChibiOS F405 rover with the three loggers uses about 210 KB of the 1 MB flash.
+
+**If every build fails after a `git pull`** with errors about unknown messages or missing fields, the pull brought new telemetry messages. Regenerate the message code once, then build again:
+
+```bash
+cd ~/paparazzi
+make pprzlink_protocol
+```
+
+After this, `git status` shows `sw/ext/pprzlink` as modified. That is normal: do not commit it.
 
 The build uses the compiler set by `PREFIX` in `conf/Makefile.local`, like the bare-metal boards (see `doc/JACK_THE_LAD.md`, "If your computer has another ARM compiler first in PATH").
 
@@ -259,7 +270,7 @@ Rules:
 
 ## Part 5. First test of a board (bench checklist)
 
-The pin assignment of the ChibiOS F405 board was taken from the bare-metal board file and the STM32F405 datasheet. It must be checked once on real hardware before use. Do it with the **wheels off the ground**, the battery connected and the USB cable at hand. Write down the result of each line.
+The pin assignment of the ChibiOS F405 board was taken from the bare-metal board file and the STM32F405 datasheet. The USB-detection pin (PC13) and the SD card pins (SPI3 on PB3-PB5, chip select PC14) also match the INAV (`MATEKF405SE`) and ArduPilot (`MatekF405-Wing`) definitions of this board. It must be checked once on real hardware before use. Do it with the **wheels off the ground**, the battery connected and the USB cable at hand. Write down the result of each line.
 
 | # | Check | Expected |
 | --- | --- | --- |
@@ -298,7 +309,20 @@ Changes to existing shared files, which do not change how the existing rovers bu
 
 - `conf/modules/logger_sd_chibios.xml`: new option `SDLOG_SPI` (default FALSE) that selects the SPI backend. Boards with the card on SDIO are unchanged.
 - `sw/airborne/mcu_periph/sdio.h`, `sw/airborne/modules/loggers/sdlog_chibios/sdLog.c`: the SD driver type is chosen by that option (one line in `sdLog.c`).
+- `sw/airborne/boards/mateksys/F765-WING/matekF765-WING.h`: USB-detection pin set to PA15 (it was a FIXME), so `logger_sd_chibios` compiles on the F765. Rover\_Satur does not use the SD logger, so its firmware does not change.
 - `conf/Makefile.chibios`: ChibiOS builds now use the compiler set by `PREFIX` in `conf/Makefile.local`, as the bare-metal builds always did. Before, they took the first `arm-none-eabi-gcc` in PATH.
+
+### What has been checked
+
+Only builds, no hardware. These targets were built after the changes:
+
+| Aircraft | Board | Target | Result |
+| --- | --- | --- | --- |
+| Rover\_F405\_ChibiOS | `matek_f405_wing_chibios` | `ap`, `nps` | OK (210 KB flash, about 23 KB of heap free) |
+| Rover\_Tana | `matek_f405_wing_v1` (bare metal) | `ap` | OK, unchanged |
+| Rover\_Satur | `matek_f765_wing` (ChibiOS) | `ap` | OK, unchanged |
+| Rover\_Satur + `logger_sd_chibios` (temporary copy) | `matek_f765_wing` | `ap` | OK: SD logging now compiles on the F765 |
+| PANACHE\_1 (ENAC, card on SDIO) | Tawaki | `ap` | OK: the SDIO SD backend is still used |
 
 ### Porting another board to ChibiOS
 
@@ -312,5 +336,5 @@ The same method works for other STM32F4 autopilots:
 
 ### Known problems
 
-- **F765 SD logging, USB-detection pin**: the Matek F765-WING board file had no USB-detection pin (marked FIXME in Paparazzi), so `logger_sd_chibios` did not compile on the F765. It is now set to PA15, the `USB_DETECT_PIN` of the INAV MATEKF765 target. It compiles, but has not been tested on a board yet.
+- **F765 SD logging, USB-detection pin**: the Matek F765-WING board file had no USB-detection pin (marked FIXME in Paparazzi), so `logger_sd_chibios` did not compile on the F765. It is now set to PA15, the `USB_DETECT_PIN` of the INAV MATEKF765 target (ArduPilot does not define a USB-detection pin for this board, and Matek's page does not give it). It compiles, but has not been tested on a board yet. The INAV file does not say "WING" in its name, so check it on the bench: with the rover running, plugging USB must turn the card into a USB disk (Part 5, step 10). To log on a F765 rover, add `<module name="logger_sd_chibios"/>` to its airframe (the card is on SDMMC1, no `SDLOG_SPI` needed).
 - **Bare-metal F405 board file, SPI3**: `boards/matek_f405_wing_v1.h` sets alternate function 5 for SPI3, but on the STM32F405 the SD card pins (PB3-PB5) need AF6 for SPI3. So the bare-metal SD logger (`logger_sd_spi_direct`) cannot work on this board as it is. The ChibiOS board uses AF6. The bare-metal file was not changed because no current rover uses SPI3.
