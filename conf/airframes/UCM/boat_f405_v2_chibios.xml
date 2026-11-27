@@ -1,0 +1,287 @@
+<!-- Firmware para los barcos nuevos con el Matek F405 v2 (version con las PCBs) -->
+<!DOCTYPE airframe SYSTEM "../airframe.dtd">
+
+<!--
+  Boyi2 boat (Matek F405-WING) running ChibiOS, with logging on the SD card.
+
+  Copy of boat_f405_v2.xml (bare metal). Only differences:
+   - ap target board: matek_f405_wing_chibios (instead of matek_f405_wing_v1)
+   - SD card logging: logger_sd_chibios + logger_rover_csv + flight_recorder
+   - telemetry file with a FlightRecorder process (see conf.xml entry)
+  Everything else (servo numbers, UARTs, board module, IMU calibration)
+  is unchanged. See doc/CHIBIOS_ROVERS.md.
+-->
+<airframe name="boat">
+
+  <firmware name="rover">
+    <autopilot name="boat_autopilot.xml"/>
+
+    <target name="ap" board="matek_f405_wing_chibios">
+      <configure name="PERIODIC_FREQUENCY" value="100"/>
+      <module name="radio_control" type="sbus">
+        <configure name="SBUS_PORT" value="UART2"/>
+      </module>
+      <module name="serial" type="com">
+    	  <configure name="SERIAL_UART" value="UART5"/>
+      </module>
+      <module name="ahrs" type="float_dcm">
+        <define name ="AHRS_DCM_MAG_ID" value="MAG_QMC5883L_SENDER_ID"/>
+      </module>
+      <module name="sonar" type="bluerobotics">
+    	  <configure name="SONAR_UART" value="UART6"/>
+      </module>
+
+      <!-- SD card logging (ChibiOS only) -->
+      <module name="logger_sd_chibios">
+        <define name="SDLOG_START_DELAY" value="10"/>      <!-- s after boot -->
+        <define name="SDLOG_AUTO_FLUSH_PERIOD" value="2"/> <!-- s -->
+      </module>
+      <module name="logger_rover_csv"/>       <!-- CSV file, readable on a PC -->
+      <module name="flight_recorder"/>        <!-- FlightRecorder telemetry, binary -->
+    </target>
+    
+    <target name="nps" board="pc">
+      <module name="radio_control" type="ppm"/>
+      <module name="fdm"           type="CYANOA"/>
+      <define name="NPS_BYPASS_AHRS" value="TRUE"/>
+      <define name="NPS_BYPASS_INS"  value="TRUE"/>
+      <module name="serial" type="nps"/>
+    </target>    
+    
+    <!-- Same board module as matek_f405_wind but without OSD -->
+    <module name="board" type="matek_f405_boat_v2"/> <!-- IMU included -->
+    
+    <module name="actuators" type="pwm"/>
+
+    <module name="gps" type="ublox">
+    	<configure name="GPS_PORT"  value="UART4"/>
+    </module>
+    <module name="gps_ubx_ucenter"/>
+    
+    <module name="ins"/>
+    <!-- Untested -->
+    <!-- <module name="ins_ekf"/> -->
+  
+
+    <!-- Use magnetometers on ground, on fly and do not use gps for heading    -->
+    <configure name="USE_MAGNETOMETER" value="TRUE"/>
+    <configure name="USE_MAGNETOMETER_ON_GROUND" value="TRUE"/>
+    <configure name="AHRS_USE_GPS_HEADING" value="FALSE"/>
+  
+
+    <!-- Compass from our gps modules -->
+    <module name="mag_qmc5883l">
+    	<configure name="MAG_QMC5883L_I2C_DEV" value="I2C2"/>
+    	<define name="MODULE_QMC5883L_SYNC_SEND" value="FALSE"/>
+    	<define name="MODULE_QMC5883L_UPDATE_AHRS" value="TRUE"/>
+     	<define name="QMC5883L_CHAN_X_SIGN" value="+"/>
+     	<define name="QMC5883L_CHAN_Y_SIGN" value="+"/>
+    	<define name="QMC5883L_CHAN_Z_SIGN" value="+"/>
+    </module>
+    
+    <!-- Needed. Know local mag field from GPS -->
+    <module name="geo_mag"/>
+    
+   <module name="telemetry" type="xbee_api">
+    	<configure name="MODEM_PORT"  value="UART1"/>
+    	<define name="BOAT_DEBUG"     value="TRUE"/>
+    </module>
+
+    <!-- Nuestros módulos: Drivers del sonar, comunicación serie y guiado + navegación del barco -->
+
+    <!--LIDAR
+    <module name="lidar" type="tfmini">
+    	<configure name="TFMINI_PORT" value="UART3"/>
+    	<configure name="TFMINI_BAUD" value="B115200"/>
+    </module> -->
+
+
+    <module name="nav"  type="rover_base"> <!-- TODO: Tendremos que cambiar este módulo por el de nav. del barco -->
+      <define name="ROVER_BASE_SEND_TRAJECTORY" value="FALSE"/>
+    </module>
+	    
+    <module name="gvf"  type="module"/>
+    <module name="gvf_parametric_bare">
+      <define name="GVF_PARAMETRIC_BARE_2D_BEZIER_N_SEG" value="4"/>
+    </module>
+    <module name="guidance" type="boat">
+    	<!-- <define name="BOAT_SPEED_KF" value="1000"/> -->
+      <define name="BOAT_BEARING_KF" value="10000"/>
+    </module>
+    
+    <module name="boat_sim_physics">
+    	<define name="mu_x" value="1"/> 
+      <define name="mu_y" value="1"/>
+      <define name="mu_z" value="1"/>
+    </module>
+
+		
+  </firmware>
+
+
+  <!-- COMMANDS SECTION ..................................................................... -->
+  <servos> 
+    <!-- "no" 0 and 1 0, our f405 don't have power pin for these pwm outputs... -->
+    <!-- "changed limits following manufacturer instructions-->
+    <servo name="MOTOR_LEFT"  no="1" min="1100" neutral="1500" max="1900"/>
+    <servo name="MOTOR_RIGHT" no="2" min="1100" neutral="1500" max="1900"/>
+  </servos> 
+  
+  <!-- Low level commands -->
+  <commands> 
+    <axis name="MLEFT"  failsafe_value="0"/>
+    <axis name="MRIGHT" failsafe_value="0"/>
+    <axis name="GAIN2" failsafe_value="0"/>
+  </commands>
+
+  <!-- When SetCommandsFromRC -->
+  <!-- Positive Throttle when motors mounted properly-->
+  <!-- Adjusted in radio.xml file to obtain 1100 -> 1500
+   https://bluerobotics.com/store/thrusters/t100-t200-thrusters/t200-thruster-r2-rp/
+  -->
+  <rc_commands>
+    <set command="MLEFT"  value="@THROTTLE + @ROLL"/>
+    <set command="MRIGHT" value="@THROTTLE - @ROLL"/>
+    <set command="GAIN2" value="@GAIN2"/>
+  </rc_commands>
+
+  <!-- When SetActuatorsFromCommands-->
+  <command_laws>
+    <set servo="MOTOR_LEFT"  value="@MRIGHT" />
+    <set servo="MOTOR_RIGHT" value="@MLEFT"/>
+  </command_laws>
+
+
+  <!-- SECTIONS: General config ............................................................. -->
+  <!-- 07/03/2025 Lab-->
+  <section name="IMU" prefix="IMU_">
+    <define name="BODY_TO_IMU_PHI"   value="0." unit="deg"/>
+    <define name="BODY_TO_IMU_THETA" value="0" unit="deg"/>
+    <define name="BODY_TO_IMU_PSI"   value="-90.0" unit="deg"/>
+    <define name="ACCEL_X_SIGN" 		 value="1"/>
+    <define name="ACCEL_Y_SIGN"      value="1"/>
+    <define name="ACCEL_Z_SIGN"      value="1"/>
+    <define name="GYRO_P_SIGN"       value="1"/>
+    <define name="GYRO_Q_SIGN"       value="1"/>
+    <define name="GYRO_R_SIGN"       value="1"/>
+		
+		<define name="IMU_ACCEL_CALIB" type="array">
+			<field type="struct">
+				<field name="abi_id" value="24"/>
+				<field name="calibrated" type="struct">
+				  <field name="neutral" value="true"/>
+				  <field name="scale" value="true"/>
+				</field>
+				<field name="neutral" value="5,-5,-3" type="int[]"/>
+				<field name="scale" value="{{52481,16897,36999},{21445,6887,15073}}"/>
+			</field>
+		</define>
+
+		<define name="ACCEL_X_NEUTRAL" value="5"/>
+		<define name="ACCEL_Y_NEUTRAL" value="-5"/>
+		<define name="ACCEL_Z_NEUTRAL" value="-3"/>
+		<define name="ACCEL_X_SENS" value="2.4472371175399883" integer="16"/>
+		<define name="ACCEL_Y_SENS" value="2.453463047264724" integer="16"/>
+		<define name="ACCEL_Z_SENS" value="2.454654017945443" integer="16"/>
+		
+		
+    <!-- Calibracion 25/04/2025 GUAJARAZ -->
+		<define name="IMU_MAG_CALIB" type="array">
+			<field type="struct">
+				<field name="abi_id" value="7"/>
+				<field name="calibrated" type="struct">
+				  <field name="neutral" value="true"/>
+				  <field name="scale" value="true"/>
+				</field>
+				<field name="neutral" value="2423,2679,1428" type="int[]"/>
+				<field name="scale" value="{{2248,46975,56231},{1463,31257,37069}}"/>
+			</field>
+		</define>
+
+		<define name="MAG_X_NEUTRAL" value="2423"/>
+		<define name="MAG_Y_NEUTRAL" value="2679"/>
+		<define name="MAG_Z_NEUTRAL" value="1428"/>
+		<define name="MAG_X_SENS" value="1.536568709724108" integer="16"/>
+		<define name="MAG_Y_SENS" value="1.5028633583577604" integer="16"/>
+		<define name="MAG_Z_SENS" value="1.516927891132286" integer="16"/>
+
+
+
+		<!-- Calibracion Campillo 10/07/25 -->
+		<!-- <define name="IMU_MAG_CALIB" type="array">
+      <field type="struct">
+        <field name="abi_id" value="7"/>
+        <field name="calibrated" type="struct">
+          <field name="neutral" value="true"/>
+          <field name="scale" value="true"/>
+        </field>
+        <field name="neutral" value="2476,2627,1519" type="int[]"/>
+        <field name="scale" value="{{14081,22671,39733},{8890,13967,24597}}"/>
+      </field>
+    </define>
+
+    <define name="MAG_X_NEUTRAL" value="2476"/>
+    <define name="MAG_Y_NEUTRAL" value="2627"/>
+    <define name="MAG_Z_NEUTRAL" value="1519"/>
+    <define name="MAG_X_SENS" value="1.583914508954987" integer="16"/>
+    <define name="MAG_Y_SENS" value="1.6231832169043077" integer="16"/>
+    <define name="MAG_Z_SENS" value="1.6153595973662915" integer="16"/> -->
+
+		
+    <!-- Calibracion 23/09/2025 GUAJARAZ - INSERTION -->
+    <!-- <define name="IMU_MAG_CALIB" type="array">
+		  <field type="struct">
+		    <field name="abi_id" value="7"/>
+		    <field name="calibrated" type="struct">
+		      <field name="neutral" value="true"/>
+		      <field name="scale" value="true"/>
+		    </field>
+		    <field name="neutral" value="1781,2995,2493" type="int[]"/>
+		    <field name="scale" value="{{45941,19894,37654},{29716,13639,25483}}"/>
+		  </field>
+		</define>
+
+    <define name="MAG_X_NEUTRAL" value="1781"/>
+		<define name="MAG_Y_NEUTRAL" value="2995"/>
+		<define name="MAG_Z_NEUTRAL" value="2493"/>
+		<define name="MAG_X_SENS" value="1.5460021538225432" integer="16"/>
+		<define name="MAG_Y_SENS" value="1.4586113348024095" integer="16"/>
+		<define name="MAG_Z_SENS" value="1.4776125264396032" integer="16"/> -->
+
+  </section>
+
+  <section name="AHRS" prefix="AHRS_">
+    <!-- values used if no GPS fix (i.e NPS), on 3D fix is update by geo_mag module if loaded -->
+    <!-- Toulouse -->
+    <define name="H_X" value="0.513081"/>
+    <define name="H_Y" value="-0.00242783"/>
+    <define name="H_Z" value="0.858336"/>
+  </section>
+
+  <section name="AUTOPILOT">
+    <define name="MODE_MANUAL" value="AP_MODE_DIRECT"/> 
+    <define name="MODE_AUTO1"  value="AP_MODE_ASSISTED"/> 
+    <define name="MODE_AUTO2"  value="AP_MODE_NAV"/>
+  </section>
+
+  <section name="SIMULATOR" prefix="NPS_">
+    <define name="SENSORS_PARAMS" value="nps_sensors_params_default.h" type="string"/>
+    <!--<define name="JSBSIM_MODEL"    value="HOOPERFLY/hooperfly_teensyfly_quad" type="string"/>-->
+  </section>
+  
+  <!-- Ajustado para que avise (aprox 15, 10 y 3 min de que se acabe) -->
+  <section name="BAT">
+    <define name="CATASTROPHIC_BAT_LEVEL"    value="10.0" unit="V"/>
+    <define name="CRITIC_BAT_LEVEL"          value="10.2" unit="V"/>
+    <define name="LOW_BAT_LEVEL"             value="10.3" unit="V"/>
+    <define name="MAX_BAT_LEVEL"             value="13.4" unit="V"/>
+    <define name="MILLIAMP_AT_FULL_THROTTLE" value="1800" unit="mA"/>
+    <define name="MILLIAMP_AT_IDLE_THROTTLE" value="1000" unit="mA"/>
+    <!--define name="CURRENT_ESTIMATION_NONLINEARITY" value="1.0"/-->
+  </section>
+
+  <section name="GCS">
+    <define name="AC_ICON" value="rover"/>
+  </section>
+
+</airframe>

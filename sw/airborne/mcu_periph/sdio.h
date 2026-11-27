@@ -27,19 +27,29 @@
 #ifndef MCU_PERIPH_SDIO_H
 #define MCU_PERIPH_SDIO_H
 
+#if defined(HAL_USE_MMC_SPI) && HAL_USE_MMC_SPI
+/* SD card wired to a SPI bus (ChibiOS MMC_SPI driver), see sdio_mmc_spi_arch.c */
+#include <hal.h>
+typedef MMCDriver SdioDriver;
+/** The MMC driver instance (FatFS and USB mass storage use it) */
+extern MMCDriver MMCD1;
+#else
+/* SD card wired to the SDIO/SDMMC peripheral (ChibiOS SDC driver) */
 typedef struct SDCDriver SDCDriver;
+typedef SDCDriver SdioDriver;
+#endif
 
 /** Connect a SD card on SDIO peripheral
  */
-bool sdio_connect(SDCDriver *sdc);
+bool sdio_connect(SdioDriver *sdc);
 
 /** Disconnect a SD card on SDIO peripheral
  */
-bool sdio_disconnect(SDCDriver *sdc);
+bool sdio_disconnect(SdioDriver *sdc);
 
 /** Check if a SD card is inserted
  */
-bool is_card_inserted(SDCDriver *sdc);
+bool is_card_inserted(SdioDriver *sdc);
 
 #endif
 
