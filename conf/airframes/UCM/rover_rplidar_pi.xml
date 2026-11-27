@@ -1,0 +1,242 @@
+<!DOCTYPE airframe SYSTEM "../airframe.dtd">
+
+<!--
+  Rover_Lidar_Pi: Rover_Lidar (rover_rplidar.xml) with a Raspberry Pi on board for the hybrid SLAM.
+  Keep it in sync with rover_rplidar.xml; the only differences are:
+  - extra_dl on UART5 at 460800 baud, to the Pi (instead of serial_com): the Extra telemetry
+    process (telemetry/rover_slam_pi.xml) sends it the scans and raw sensors, and it sends back
+    datalink messages. In NPS, extra_dl goes over UDP1 (127.0.0.1, out 4244, in 4245).
+  - the SLAM messages go only to the Pi: their senders keep one state for all links (chunks
+    of a scan, new GPS fixes, queued ICP results), so they cannot also go to the XBee.
+
+  Rover_Lidar: Rover_UCM (rover_ucm_pepa_para_revistas.xml) plus a Slamtec RPLIDAR C1.
+  Everything else is the same as Rover_UCM; keep it in sync when Rover_UCM changes.
+  - Lidar on UART4 (PA0/PA1, the "GPS" connector of the F405-WSE, free because the GPS
+    of Rover_UCM is on UART3), 5 V. The TFMini stays on UART6: the steering guidance reads it.
+  - Whole scans and raw sensors in the telemetry for offline SLAM (slam_telemetry).
+  - NPS: simulated lidar with the obstacles of RPLIDAR_SIM_WORLD, realistic GPS and gyro errors.
+-->
+<airframe name="rover_rplidar_pi">
+
+  <firmware name="rover"> 
+    <autopilot name="rover_steering.xml"/>
+    <define name="USE_INS_NAV_INIT"/>
+
+    <target name="ap" board="matek_f405_wing_v1">
+      <configure name="PERIODIC_FREQUENCY" value="100"/>
+      <module name="radio_control" type="sbus">
+        <configure name="SBUS_PORT" value="UART2"/>
+      </module>
+      <!-- Raspberry Pi of the hybrid SLAM on UART5 -->
+      <module name="extra_dl">
+        <configure name="EXTRA_DL_PORT" value="UART5"/>
+        <configure name="EXTRA_DL_BAUD" value="B460800"/>
+      </module>
+      <!-- The C1 sends 25 kB/s: 1024 bytes give 40 ms of margin to the event loop -->
+      <define name="UART_RX_BUFFER_SIZE" value="1024"/>
+    </target>
+    
+    <target name="nps" board="pc">
+      <module name="radio_control" type="ppm"/>
+      <module name="fdm"           type="rover"/>
+      <define name="NPS_BYPASS_AHRS" value="TRUE"/>
+      <define name="NPS_BYPASS_INS"  value="TRUE"/>
+      <!-- the Pi (or its emulation on the PC) over UDP -->
+      <module name="extra_dl">
+        <configure name="EXTRA_DL_PORT" value="UDP1"/>
+      </module>
+    </target>    
+    
+    <!-- Same board module as matek_f405 but with another IMU -->
+    <module name="board" type="matek_f405v2_car"/> <!-- IMU included -->
+    
+    <module name="actuators" type="pwm"/>
+
+    <!--F405-WSE GPS and Compass connector are mapped to ports UART4 and I2C2 -->
+
+    <module name="gps" type="ublox">
+    	<configure name="GPS_PORT"  value="UART3"/>
+    </module>
+    <module name="gps_ubx_ucenter"/>
+
+
+    <!-- Pos estimated with(out) Kalman Filter -->
+    <module name="ins"/> 
+    <!-- <module name="ins_kf"/> -->
+    <!-- <module name="ins_ekf"/> -->
+    <!--module name="ins" type="ekf"/-->
+    
+    <!-- Este modulo le hago un bypass cuando uso el ekf -->
+    <module name="ahrs" type="float_dcm">
+      <!-- <define name="AHRS_FLOAT_MIN_SPEED_GPS_COURSE" value="0.1"/> -->
+      <define name="AHRS_FLOAT_MIN_SPEED_GPS_COURSE" value="0.3"/>
+    </module>
+    
+    <module name="telemetry" type="xbee_api">
+    	<configure name="MODEM_PORT"  value="UART1"/>
+    </module>
+    
+    <!-- Compass ublox m8n -->
+    <!--F405-WSE GPS and Compass connector are mapped to ports UART4 and I2C2 -->
+    <module name="mag_hmc58xx">
+    	<configure name="MAG_HMC58XX_I2C_DEV" value="I2C2"/>
+    	<define  name="MODULE_HMC58XX_SYNC_SEND" value="TRUE"/>
+    	<define name="MODULE_HMC58XX_UPDATE_AHRS" value="TRUE"/>
+    </module>
+
+    <!--LIDAR UART-->
+    <module name="lidar_tfmini">
+    	<configure name="TFMINI_PORT" value="UART6"/>
+    	<configure name="TFMINI_BAUD" value="B115200"/>
+    </module>
+    
+    
+    <!-- 2D lidar Slamtec RPLIDAR C1 on UART4 (PA0 TX, PA1 RX), 5 V -->
+    <module name="lidar_rplidar">
+      <configure name="RPLIDAR_PORT" value="UART4"/>
+      <configure name="RPLIDAR_BAUD" value="B460800"/>
+      <configure name="RPLIDAR_SIM_WORLD" value="conf/simulator/rplidar/ucm_slam_courtyard.xml"/>
+      <define name="RPLIDAR_MOUNT_ANGLE" value="0."/>
+      <!-- whole revolutions for offline SLAM (RPLIDAR_SCAN, 4 chunks of 90 bins) -->
+      <define name="RPLIDAR_SEND_SCAN" value="TRUE"/>
+    </module>
+
+    <!-- gyro integral, raw GPS and (NPS) true pose for offline SLAM -->
+    <module name="slam_telemetry"/>
+    <!-- hybrid SLAM: lidar odometry on board, SLAM_ICP for the companion computer -->
+    <module name="slam_icp"/>
+
+    <module name="nav"  type="rover_base"> 
+      <define name="ROVER_BASE_SEND_TRAJECTORY" value="FALSE"/>
+    </module>
+	    
+    <module name="gvf" type="module"/>
+    
+    <module name="gvf_parametric_bare">
+      <!--define name="GVF_PARAMETRIC_BARE_2D_BEZIER_N_SEG" value="3"/-->
+      <define name="GVF_PARAMETRIC_BARE_2D_LINES_N_SEG"  value="6"/>
+      <define name="GVF_PARAMETRIC_BARE_2D_LINES_KX"     value="0.8"/>
+      <define name="GVF_PARAMETRIC_BARE_2D_LINES_KY"     value="0.8"/>
+      <define name="GVF_PARAMETRIC_BARE_CONTROL_BETA"    value="0.05"/>
+    </module>
+    
+    <module name="guidance" type="rover_steering">
+      <define name="MAX_DELTA"            value="15.0"/>
+      <define name="DRIVE_SHAFT_DISTANCE" value="0.25"/>
+      <define name="SR_MEASURED_KF"       value="1400.0"/>
+      <define name="MIN_CMD_SHUT"         value="3800"/>
+      <define name="MAX_CMD_SHUT"         value="1350"/>
+      <define name="MOV_AVG_M"            value="200"/>
+      <!--define name="USE_GRID"             value="1"/-->
+    </module>
+
+  </firmware>
+
+
+  <!-- COMMANDS SECTION ..................................................................... -->
+   <servos> 
+    <!-- "no" 1 and 2 but no 0 because our board don't have S0 actuator entry...
+          On the board is the S3 and S4 -->
+    <servo name="MOTOR_THROTTLE" no="2" min="1000" neutral="1500" max="2000"/>
+    <servo name="MOTOR_STEERING" no="3" min="1000" neutral="1500" max="2000"/>
+    <servo name="MOTOR_LIDAR" no="1" min="500" neutral="1500" max="2500"/>
+  </servos> 
+  
+  <!-- Low level commands (PWM signal) -->
+  <commands>
+    <axis name="THROTTLE"    failsafe_value="0"/>
+    <axis name="STEERING"    failsafe_value="0"/>
+  </commands>
+
+  <!-- When SetCommandsFromRC -->
+  <rc_commands>
+    <set command="THROTTLE" value="@THROTTLE"/>
+    <set command="STEERING" value="@ROLL"/>
+  </rc_commands>
+
+  <!-- When SetActuatorsFromCommands-->
+  <command_laws>
+    <set servo="MOTOR_THROTTLE" value="@THROTTLE"/>
+    <set servo="MOTOR_STEERING" value="@STEERING"/>
+    <set servo="MOTOR_LIDAR" value="tf_servo.pos"/>
+  </command_laws>
+
+
+  <!-- SECTIONS: General config ............................................................. -->
+  <section name="IMU" prefix="IMU_">
+    <define name="BODY_TO_IMU_PHI"   value="0." unit="deg"/>
+    <define name="BODY_TO_IMU_THETA" value="0." unit="deg"/>
+    <define name="BODY_TO_IMU_PSI"   value="0." unit="deg"/>
+    <!-- ....CALIBRATION 2022/06/07 .................................................... -->
+    <!--define name="ACCEL_X_NEUTRAL" value="88"/>
+    <define name="ACCEL_Y_NEUTRAL" value="-12"/>
+    <define name="ACCEL_Z_NEUTRAL" value="-293"/>
+    <define name="ACCEL_X_SENS" value="4.899015375528249" integer="16"/>
+    <define name="ACCEL_Y_SENS" value="4.87923406429433" integer="16"/>
+    <define name="ACCEL_Z_SENS" value="4.778923416058284" integer="16"/>
+    -->
+    
+    <!-- ....CALIBRATION 2023/12/04 .................................................... -->
+    <define name="ACCEL_X_NEUTRAL" value="34"/>
+    <define name="ACCEL_Y_NEUTRAL" value="13"/>
+    <define name="ACCEL_Z_NEUTRAL" value="-217"/>
+    <define name="ACCEL_X_SENS" value="4.910468072567044" integer="16"/>
+    <define name="ACCEL_Y_SENS" value="4.87915023807254" integer="16"/>
+    <define name="ACCEL_Z_SENS" value="4.787109540792222" integer="16"/>
+
+    <!-- ......CALIBRATION 2022/07/30..................................................... -->
+    <define name="MAG_X_NEUTRAL" value="256"/>
+    <define name="MAG_Y_NEUTRAL" value="-412"/>
+    <define name="MAG_Z_NEUTRAL" value="71"/>
+    <define name="MAG_X_SENS" value="3.707420822119781" integer="16"/>
+    <define name="MAG_Y_SENS" value="4.148937385955166" integer="16"/>
+    <define name="MAG_Z_SENS" value="3.242411432686237" integer="16"/>
+
+<!-- LAST CALIBRATION
+    <define name="MAG_X_NEUTRAL" value="263"/>
+    <define name="MAG_Y_NEUTRAL" value="-429"/>
+    <define name="MAG_Z_NEUTRAL" value="606"/>
+    <define name="MAG_X_SENS" value="7.593931788741687" integer="16"/>
+    <define name="MAG_Y_SENS" value="7.526016920835691" integer="16"/>
+    <define name="MAG_Z_SENS" value="10.776584762252018" integer="16"/>
+-->
+
+  </section>
+
+  <section name="AHRS" prefix="AHRS_">
+    <!-- values used if no GPS fix (i.e NPS), on 3D fix is update by geo_mag module if loaded -->
+    <!-- Toulouse -->
+    <define name="H_X" value="0.513081"/>
+    <define name="H_Y" value="-0.00242783"/>
+    <define name="H_Z" value="0.858336"/>
+    <define name="USE_GPS" value="TRUE"/>
+  </section>
+
+  <section name="AUTOPILOT">
+    <define name="MODE_MANUAL" value="AP_MODE_DIRECT"/> 
+    <define name="MODE_AUTO1"  value="AP_MODE_CRUISER"/> 
+    <define name="MODE_AUTO2"  value="AP_MODE_NAV"/> <!-- Ignoring radio_control.values -->
+  </section>
+  
+  <section name="SIMULATOR" prefix="NPS_">
+    <!-- realistic GPS and gyro errors for SLAM tests -->
+    <define name="SENSORS_PARAMS" value="nps_sensors_params_rover_slam.h" type="string"/>
+  </section>
+  
+  
+  <section name="BAT">
+    <define name="CATASTROPHIC_BAT_LEVEL"    value="6.35" unit="V"/>
+    <define name="CRITIC_BAT_LEVEL"          value="6.70" unit="V"/>
+    <define name="LOW_BAT_LEVEL"             value="7.05" unit="V"/>
+    <define name="MAX_BAT_LEVEL"             value="8.44" unit="V"/>
+    <define name="MILLIAMP_AT_FULL_THROTTLE" value="1800" unit="mA"/>
+    <define name="MILLIAMP_AT_IDLE_THROTTLE" value="1000" unit="mA"/>
+    <!--define name="CURRENT_ESTIMATION_NONLINEARITY" value="1.0"/-->
+  </section>
+
+  <section name="GCS">
+    <define name="AC_ICON" value="rover"/>
+  </section>
+
+</airframe>
+
