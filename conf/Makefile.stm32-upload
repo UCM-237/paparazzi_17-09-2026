@@ -101,11 +101,17 @@ upload: $(OBJDIR)/$(TARGET).bin
 	$(LOADER) -p /dev/ttyUSB0  -b 115200 -e -w -v $^
 
 #
-# serial flash mode matek with stm32flash
+# serial flash mode with stm32flash, through the STM32 ROM bootloader
+# (e.g. a Matek board with a broken USB): USB-serial adapter on UART1
+# (or UART3), hold BOOT while powering the board, then make upload.
+# stm32flash erases the pages it writes, verifies, and starts the firmware.
 else ifeq ($(FLASH_MODE),SERIAL_MATEK)
 LOADER ?= stm32flash
+SERIAL_PORT ?= /dev/ttyUSB0
+STM32FLASH_BAUD ?= 115200
 upload: $(OBJDIR)/$(TARGET).bin
-	$(LOADER) -b 115200 -e -v /dev/ttyUSB0 -w $^
+	@echo "Using stm32flash on $(SERIAL_PORT) at $(STM32FLASH_BAUD) baud (board in ROM bootloader: BOOT held at power-up)"
+	$(LOADER) -b $(STM32FLASH_BAUD) -w $^ -v -g 0x08000000 $(SERIAL_PORT)
 
 #
 # JTAG flash mode
@@ -207,7 +213,7 @@ upload: $(OBJDIR)/$(TARGET).bin
 else
 upload:
 	@echo unknown FLASH_MODE $(FLASH_MODE)
-	@echo Available FLASH_MODEs: DFU, DFU-UTIL, SWD, JTAG, JTAG_BMP, STLINK, SERIAL, SWD_NOPWR
+	@echo Available FLASH_MODEs: DFU, DFU-UTIL, DFU_CUBE, SWD, SWD_NOPWR, JTAG, JTAG_BMP, STLINK, SERIAL, SERIAL_MATEK, PX4_BOOTLOADER
 endif
 
 .PHONY : upload
