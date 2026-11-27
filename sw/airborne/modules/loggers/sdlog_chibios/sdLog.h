@@ -105,7 +105,7 @@ extern "C" {
 #define LOG_APPEND_TAG_AT_CLOSE_DISABLED false
 
 #ifdef SDLOG_NEED_QUEUE
-typedef struct LogMessage LogMessage;
+typedef struct SdLogMessage SdLogMessage;
 #endif
 
 typedef enum {

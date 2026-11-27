@@ -310,6 +310,7 @@ Changes to existing shared files, which do not change how the existing rovers bu
 - `conf/modules/logger_sd_chibios.xml`: new option `SDLOG_SPI` (default FALSE) that selects the SPI backend. Boards with the card on SDIO are unchanged.
 - `sw/airborne/mcu_periph/sdio.h`, `sw/airborne/modules/loggers/sdlog_chibios/sdLog.c`: the SD driver type is chosen by that option (one line in `sdLog.c`).
 - `sw/airborne/boards/mateksys/F765-WING/matekF765-WING.h`: USB-detection pin set to PA15 (it was a FIXME), so `logger_sd_chibios` compiles on the F765. Rover\_Satur does not use the SD logger, so its firmware does not change.
+- `sw/airborne/modules/loggers/sdlog_chibios/sdLog.[ch]`: the logger's internal message type is renamed from `LogMessage` to `SdLogMessage`. The old name clashed with the `LogMessage` frame of the `serial_com` module of the boats, so a boat with `serial_com` and the SD logger did not compile. Only the name changes.
 - `conf/Makefile.chibios`: ChibiOS builds now use the compiler set by `PREFIX` in `conf/Makefile.local`, as the bare-metal builds always did. Before, they took the first `arm-none-eabi-gcc` in PATH.
 
 ### What has been checked

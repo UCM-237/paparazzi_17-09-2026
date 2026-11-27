@@ -156,7 +156,7 @@ typedef struct {
   uint8_t fd: 6;
 } FileOp;
 
-struct LogMessage {
+struct SdLogMessage {
   FileOp op;
   char mess[0];
 };
@@ -169,7 +169,7 @@ struct FilePoolUnit {
   bool  tagAtClose;
   // optimise write byte by caching at send level now that we are based upon tlsf where
   // allocation granularity is 16 bytes
-  LogMessage *writeByteCache;
+  SdLogMessage *writeByteCache;
   uint8_t writeByteSeek;
 };
 
@@ -191,20 +191,20 @@ typedef enum {
 } FileFcntl;
 
 struct  _SdLogBuffer {
-  LogMessage *lm;
+  SdLogMessage *lm;
   size_t     len;
   uint32_t   offset;
 } ;
 
 
-#define LOG_MESSAGE_PREBUF_LEN (SDLOG_MAX_MESSAGE_LEN+sizeof(LogMessage))
+#define LOG_MESSAGE_PREBUF_LEN (SDLOG_MAX_MESSAGE_LEN+sizeof(SdLogMessage))
 #endif //  SDLOG_NEED_QUEUE
 
 /* File system object */
 static IN_SDMMC_DMA_SECTION(FATFS fatfs);
 
 #ifdef SDLOG_NEED_QUEUE
-static size_t logMessageLen(const LogMessage *lm);
+static size_t logMessageLen(const SdLogMessage *lm);
 static size_t logRawLen(const size_t len);
 static SdioError sdLoglaunchThread(void);
 static SdioError sdLogStopThread(void);
@@ -392,14 +392,14 @@ SdioError sdLogCloseAllLogs(bool flush)
       }
     }
 
-    LogMessage *lm =  tlsf_malloc_r(&HEAP_DEFAULT, sizeof(LogMessage));
+    SdLogMessage *lm =  tlsf_malloc_r(&HEAP_DEFAULT, sizeof(SdLogMessage));
     if (lm == NULL) {
       return  storageStatus = SDLOG_MEMFULL;
     }
 
     lm->op.fcntl = FCNTL_EXIT;
 
-    if (msgqueue_send(&messagesQueue, lm, sizeof(LogMessage), MsgQueue_REGULAR) < 0) {
+    if (msgqueue_send(&messagesQueue, lm, sizeof(SdLogMessage), MsgQueue_REGULAR) < 0) {
       return storageStatus = SDLOG_QUEUEFULL;
     } else {
       chThdWait(sdLogThd);
@@ -460,7 +460,7 @@ SdioError sdLogWriteLog(const FileDes fd, const char *fmt, ...)
   va_list ap;
   va_start(ap, fmt);
 
-  LogMessage *lm = tlsf_malloc_r(&HEAP_DEFAULT, LOG_MESSAGE_PREBUF_LEN);
+  SdLogMessage *lm = tlsf_malloc_r(&HEAP_DEFAULT, LOG_MESSAGE_PREBUF_LEN);
   if (lm == NULL) {
     va_end(ap);
     return storageStatus = SDLOG_MEMFULL;
@@ -499,7 +499,7 @@ SdioError sdLogFlushLog(const FileDes fd)
   // give room to send a flush order if the queue is full
   cleanQueue(false);
 
-  LogMessage *lm =  tlsf_malloc_r(&HEAP_DEFAULT, sizeof(LogMessage));
+  SdLogMessage *lm =  tlsf_malloc_r(&HEAP_DEFAULT, sizeof(SdLogMessage));
   if (lm == NULL) {
     return storageStatus = SDLOG_MEMFULL;
   }
@@ -507,7 +507,7 @@ SdioError sdLogFlushLog(const FileDes fd)
   lm->op.fcntl = FCNTL_FLUSH;
   lm->op.fd = fd & 0x1f;
 
-  if (msgqueue_send(&messagesQueue, lm, sizeof(LogMessage), MsgQueue_REGULAR) < 0) {
+  if (msgqueue_send(&messagesQueue, lm, sizeof(SdLogMessage), MsgQueue_REGULAR) < 0) {
     return  storageStatus = SDLOG_QUEUEFULL;
   }
 
@@ -519,7 +519,7 @@ SdioError sdLogCloseLog(const FileDes fd)
   FD_CHECK(fd);
 
   cleanQueue(false);
-  LogMessage *lm =  tlsf_malloc_r(&HEAP_DEFAULT, sizeof(LogMessage));
+  SdLogMessage *lm =  tlsf_malloc_r(&HEAP_DEFAULT, sizeof(SdLogMessage));
   if (lm == NULL) {
     return storageStatus = SDLOG_MEMFULL;
   }
@@ -527,7 +527,7 @@ SdioError sdLogCloseLog(const FileDes fd)
   lm->op.fcntl = FCNTL_CLOSE;
   lm->op.fd = fd & 0x1f;
 
-  if (msgqueue_send(&messagesQueue, lm, sizeof(LogMessage), MsgQueue_REGULAR) < 0) {
+  if (msgqueue_send(&messagesQueue, lm, sizeof(SdLogMessage), MsgQueue_REGULAR) < 0) {
     return storageStatus = SDLOG_QUEUEFULL;
   }
 
@@ -544,7 +544,7 @@ static inline SdioError flushWriteByteBuffer(const FileDes fd)
 
   if (unlikely(fileDes[fd].writeByteCache != NULL)) {
     if (msgqueue_send(&messagesQueue, fileDes[fd].writeByteCache,
-                      sizeof(LogMessage) + fileDes[fd].writeByteSeek,
+                      sizeof(SdLogMessage) + fileDes[fd].writeByteSeek,
                       MsgQueue_REGULAR) < 0) {
       return storageStatus = SDLOG_QUEUEFULL;
     }
@@ -563,7 +563,7 @@ SdioError sdLogWriteRaw(const FileDes fd, const uint8_t *buffer, const size_t le
     return status;
   }
 
-  LogMessage *lm = tlsf_malloc_r(&HEAP_DEFAULT, logRawLen(len));
+  SdLogMessage *lm = tlsf_malloc_r(&HEAP_DEFAULT, logRawLen(len));
   if (lm == NULL) {
     return storageStatus = SDLOG_MEMFULL;
   }
@@ -586,7 +586,7 @@ SdioError sdLogAllocSDB(SdLogBuffer **sdb, const size_t len)
     return storageStatus = SDLOG_MEMFULL;
   }
 
-  LogMessage *lm = tlsf_malloc_r(&HEAP_DEFAULT, logRawLen(len));
+  SdLogMessage *lm = tlsf_malloc_r(&HEAP_DEFAULT, logRawLen(len));
   if (lm == NULL) {
     tlsf_free_r(&HEAP_DEFAULT, *sdb);
     return storageStatus = SDLOG_MEMFULL;
@@ -658,10 +658,10 @@ exit:
 SdioError sdLogWriteByte(const FileDes fd, const uint8_t value)
 {
   FD_CHECK(fd);
-  LogMessage *lm;
+  SdLogMessage *lm;
 
   if (fileDes[fd].writeByteCache == NULL) {
-    lm = tlsf_malloc_r(&HEAP_DEFAULT, sizeof(LogMessage) + WRITE_BYTE_CACHE_SIZE);
+    lm = tlsf_malloc_r(&HEAP_DEFAULT, sizeof(SdLogMessage) + WRITE_BYTE_CACHE_SIZE);
     if (lm == NULL) {
       return storageStatus = SDLOG_MEMFULL;
     }
@@ -725,7 +725,7 @@ SdioError sdLogStopThread(void)
     return storageStatus = SDLOG_NOTHREAD;
   }
 
-  LogMessage lm;
+  SdLogMessage lm;
 
   /* // ask for closing (after flushing) all opened files */
   /* for (uint8_t i=0; i<SDLOG_NUM_FILES; i++) { */
@@ -733,14 +733,14 @@ SdioError sdLogStopThread(void)
   /*     flushWriteByteBuffer (i); */
   /*     lm.op.fcntl = FCNTL_CLOSE; */
   /*     lm.op.fd = i & 0x1f; */
-  /*     if (msgqueue_copy_send (&messagesQueue, &lm, sizeof(LogMessage), MsgQueue_OUT_OF_BAND) < 0) { */
+  /*     if (msgqueue_copy_send (&messagesQueue, &lm, sizeof(SdLogMessage), MsgQueue_OUT_OF_BAND) < 0) { */
   /*  retVal= SDLOG_QUEUEFULL; */
   /*     } */
   /*   } */
   /* } */
 
   lm.op.fcntl = FCNTL_EXIT;
-  if (msgqueue_copy_send(&messagesQueue, &lm, sizeof(LogMessage), MsgQueue_OUT_OF_BAND) < 0) {
+  if (msgqueue_copy_send(&messagesQueue, &lm, sizeof(SdLogMessage), MsgQueue_OUT_OF_BAND) < 0) {
     retVal = SDLOG_QUEUEFULL;
   }
 
@@ -929,7 +929,7 @@ static void removeFromQueue(const size_t nbMsgToRFemove)
 
   /* DebugTrace ("Before removeFromQueue (%d) : ram=%d buck=%d", nbMsgToRFemove, freeRam, queueBuckets); */
 
-  LogMessage *lm = NULL;
+  SdLogMessage *lm = NULL;
   for (size_t i = 0; i < nbMsgToRFemove; i++) {
     const int32_t retLen = (int32_t)(msgqueue_pop_timeout(&messagesQueue, (void **) &lm, TIME_IMMEDIATE));
     if (retLen < 0) {
@@ -962,7 +962,7 @@ static void thdSdLog(void *arg)
   storageStatus = SDLOG_OK;
   chRegSetThreadName("thdSdLog");
   while (true) {
-    LogMessage *lm = NULL;
+    SdLogMessage *lm = NULL;
     const int32_t retLen = (int32_t)(msgqueue_pop(&messagesQueue, (void **) &lm));
     if (retLen > 0) {
       FIL *fo =  &fileDes[lm->op.fd].fil;
@@ -1003,7 +1003,7 @@ static void thdSdLog(void *arg)
         case FCNTL_WRITE: {
           const uint16_t curBufFill = perfBuffers[lm->op.fd].size;
           if (fileDes[lm->op.fd].inUse) {
-            const int32_t messLen = retLen - (int32_t)(sizeof(LogMessage));
+            const int32_t messLen = retLen - (int32_t)(sizeof(SdLogMessage));
             if (messLen < (SDLOG_WRITE_BUFFER_SIZE - curBufFill)) {
               // the buffer can accept this message
               memcpy(&(perfBuffer[curBufFill]), lm->mess, (size_t)(messLen));
@@ -1044,14 +1044,14 @@ static void thdSdLog(void *arg)
   }
 }
 
-static size_t logMessageLen(const LogMessage *lm)
+static size_t logMessageLen(const SdLogMessage *lm)
 {
-  return sizeof(LogMessage) + strnlen(lm->mess, SDLOG_MAX_MESSAGE_LEN);
+  return sizeof(SdLogMessage) + strnlen(lm->mess, SDLOG_MAX_MESSAGE_LEN);
 }
 
 static size_t logRawLen(const size_t len)
 {
-  return sizeof(LogMessage) + len;
+  return sizeof(SdLogMessage) + len;
 }
 
 static SdioError  getNextFIL(FileDes *fd)
