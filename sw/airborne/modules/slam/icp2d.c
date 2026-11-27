@@ -124,6 +124,7 @@ static int16_t nearest(const struct Icp2dScan *s, float x, float y, float radius
 void icp2d_scan_reset(struct Icp2dScan *s)
 {
   s->n = 0;
+  s->normals_done = 0;
   s->indexed = false;
   s->cell = 0.f;
 }
@@ -246,22 +247,40 @@ static void normal_of(struct Icp2dScan *s, uint16_t i)
   smallest_eigen2(sxx, sxy, syy, &s->nx[i], &s->ny[i]);
 }
 
-void icp2d_scan_index(struct Icp2dScan *s, float cell)
+void icp2d_scan_index_start(struct Icp2dScan *s, float cell)
 {
   s->cell = cell;
+  s->indexed = false;
+  s->normals_done = 0;
   for (uint16_t b = 0; b < ICP2D_HASH_SIZE; b++) { s->head[b] = -1; }
   for (uint16_t i = 0; i < s->n; i++) {
     uint16_t b = bucket_of(cell_of(s->x[i], cell), cell_of(s->y[i], cell));
     s->next[i] = s->head[b];
     s->head[b] = (int16_t)i;
   }
-  if (s->n < ICP2D_NORMAL_K) {
-    // too few points for normals (as compute_normals)
-    for (uint16_t i = 0; i < s->n; i++) { s->nx[i] = 0.f; s->ny[i] = 0.f; }
-  } else {
-    for (uint16_t i = 0; i < s->n; i++) { normal_of(s, i); }
+}
+
+bool icp2d_scan_index_step(struct Icp2dScan *s, uint16_t budget)
+{
+  while (s->normals_done < s->n && budget > 0) {
+    uint16_t i = s->normals_done++;
+    if (s->n < ICP2D_NORMAL_K) {
+      // too few points for normals (as compute_normals)
+      s->nx[i] = 0.f;
+      s->ny[i] = 0.f;
+    } else {
+      normal_of(s, i);
+    }
+    budget--;
   }
-  s->indexed = true;
+  s->indexed = (s->normals_done == s->n);
+  return s->indexed;
+}
+
+void icp2d_scan_index(struct Icp2dScan *s, float cell)
+{
+  icp2d_scan_index_start(s, cell);
+  while (!icp2d_scan_index_step(s, UINT16_MAX)) {}
 }
 
 /*************** matching ***************/
@@ -316,76 +335,151 @@ static void solve_normal_equations(float H[3][3], const float g[3], float d[3])
   }
 }
 
+enum Icp2dPhase { ICP2D_ITERATE, ICP2D_QUALITY, ICP2D_DONE, ICP2D_FAILED };
+
+static void clear_sums(struct Icp2dMatch *m)
+{
+  memset(m->H, 0, sizeof(m->H));
+  memset(m->g, 0, sizeof(m->g));
+  m->sum_r2 = m->sxx = m->sxy = m->syy = 0.f;
+  m->count = 0;
+  m->next = 0;
+  m->c = cosf(m->T.theta);
+  m->s = sinf(m->T.theta);
+}
+
+void icp2d_match_start(struct Icp2dMatch *m, const struct Icp2dScan *source, const struct Icp2dScan *target,
+                       const struct Icp2dPose *guess, const struct Icp2dConfig *config)
+{
+  m->source = source;
+  m->target = target;
+  m->config = *config;
+  m->T = *guess;
+  m->iterations = 0;
+  m->correspondences = 0;
+  m->phase = !target->indexed ? ICP2D_FAILED : (config->max_iterations > 0 ? ICP2D_ITERATE : ICP2D_QUALITY);
+  clear_sums(m);
+}
+
+/** One source point of a Gauss-Newton pass: correspondence and normal equations */
+static void iterate_point(struct Icp2dMatch *m, uint16_t i)
+{
+  const struct Icp2dScan *src = m->source, *tgt = m->target;
+  float px = m->T.x + m->c * src->x[i] - m->s * src->y[i];
+  float py = m->T.y + m->s * src->x[i] + m->c * src->y[i];
+  float d2;
+  int16_t j = nearest(tgt, px, py, m->config.max_correspondence_dist, &d2);
+  if (j < 0) { return; }
+  m->count++;
+  float nx = tgt->nx[j], ny = tgt->ny[j];
+  float a[3] = { nx, ny, px * ny - py * nx };
+  float r = nx * (tgt->x[j] - px) + ny * (tgt->y[j] - py);
+  // upper triangle of H, row by row: 00 01 02 11 12 22
+  m->H[0] += a[0] * a[0];
+  m->H[1] += a[0] * a[1];
+  m->H[2] += a[0] * a[2];
+  m->H[3] += a[1] * a[1];
+  m->H[4] += a[1] * a[2];
+  m->H[5] += a[2] * a[2];
+  for (uint8_t u = 0; u < 3; u++) { m->g[u] += a[u] * r; }
+}
+
+/** End of a Gauss-Newton pass: solve and update the pose */
+static void iterate_end(struct Icp2dMatch *m)
+{
+  m->correspondences = m->count;
+  if (m->count < m->config.min_correspondences) {
+    m->phase = ICP2D_FAILED;
+    return;
+  }
+  float H[3][3] = {
+    { m->H[0], m->H[1], m->H[2] },
+    { m->H[1], m->H[3], m->H[4] },
+    { m->H[2], m->H[4], m->H[5] },
+  };
+  float d[3];
+  solve_normal_equations(H, m->g, d);
+  // T <- dT * T (the increment is expressed in the target frame)
+  struct Icp2dPose dT = { d[0], d[1], d[2] };
+  m->T = icp2d_pose_compose(&dT, &m->T);
+  m->iterations++;
+  bool converged = sqrtf(d[0] * d[0] + d[1] * d[1]) < m->config.convergence_eps &&
+                   fabsf(d[2]) < m->config.convergence_eps;
+  if (converged || m->iterations >= m->config.max_iterations) {
+    m->phase = ICP2D_QUALITY;
+  }
+  clear_sums(m);
+}
+
+/** One source point of the quality of the final fit */
+static void quality_point(struct Icp2dMatch *m, uint16_t i)
+{
+  const struct Icp2dScan *src = m->source, *tgt = m->target;
+  float px = m->T.x + m->c * src->x[i] - m->s * src->y[i];
+  float py = m->T.y + m->s * src->x[i] + m->c * src->y[i];
+  float d2;
+  int16_t j = nearest(tgt, px, py, m->config.inlier_dist, &d2);
+  if (j < 0) { return; }
+  m->count++;
+  float nx = tgt->nx[j], ny = tgt->ny[j];
+  float r = nx * (px - tgt->x[j]) + ny * (py - tgt->y[j]);
+  m->sum_r2 += r * r;
+  m->sxx += nx * nx;
+  m->sxy += nx * ny;
+  m->syy += ny * ny;
+}
+
+static void quality_end(struct Icp2dMatch *m)
+{
+  struct Icp2dResult *r = &m->result;
+  uint16_t nin = m->count;
+  r->pose = m->T;
+  r->iterations = m->iterations;
+  r->correspondences = m->correspondences;
+  r->inlier_ratio = m->source->n > 0 ? (float)nin / (float)m->source->n : 0.f;
+  if (nin > 0) {
+    r->rmse = sqrtf(m->sum_r2 / nin);
+    r->conditioning = smallest_eigen2(m->sxx / nin, m->sxy / nin, m->syy / nin, NULL, NULL);
+  } else {
+    r->rmse = INFINITY;
+    r->conditioning = 0.f;
+  }
+  m->phase = ICP2D_DONE;
+}
+
+bool icp2d_match_step(struct Icp2dMatch *m, uint16_t budget)
+{
+  while (budget > 0 && (m->phase == ICP2D_ITERATE || m->phase == ICP2D_QUALITY)) {
+    if (m->next < m->source->n) {
+      if (m->phase == ICP2D_ITERATE) {
+        iterate_point(m, m->next);
+      } else {
+        quality_point(m, m->next);
+      }
+      m->next++;
+      budget--;
+    } else if (m->phase == ICP2D_ITERATE) {
+      iterate_end(m);
+    } else {
+      quality_end(m);
+    }
+  }
+  return m->phase == ICP2D_DONE || m->phase == ICP2D_FAILED;
+}
+
+bool icp2d_match_result(const struct Icp2dMatch *m, struct Icp2dResult *result)
+{
+  if (m->phase != ICP2D_DONE) { return false; }
+  *result = m->result;
+  return true;
+}
+
 bool icp2d_match(const struct Icp2dScan *source, const struct Icp2dScan *target,
                  const struct Icp2dPose *guess, const struct Icp2dConfig *config,
                  struct Icp2dResult *result)
 {
-  if (!target->indexed) { return false; }
-  struct Icp2dPose T = *guess;
-  uint16_t it = 0, ncorr = 0;
-
-  for (it = 0; it < config->max_iterations; ) {
-    float c = cosf(T.theta), s = sinf(T.theta);
-    float H[3][3] = {{0.f}}, g[3] = {0.f};
-    ncorr = 0;
-    for (uint16_t i = 0; i < source->n; i++) {
-      float px = T.x + c * source->x[i] - s * source->y[i];
-      float py = T.y + s * source->x[i] + c * source->y[i];
-      float d2;
-      int16_t j = nearest(target, px, py, config->max_correspondence_dist, &d2);
-      if (j < 0) { continue; }
-      ncorr++;
-      float nx = target->nx[j], ny = target->ny[j];
-      float a[3] = { nx, ny, px * ny - py * nx };
-      float r = nx * (target->x[j] - px) + ny * (target->y[j] - py);
-      for (uint8_t u = 0; u < 3; u++) {
-        g[u] += a[u] * r;
-        for (uint8_t v = u; v < 3; v++) { H[u][v] += a[u] * a[v]; }
-      }
-    }
-    if (ncorr < config->min_correspondences) { return false; }
-    H[1][0] = H[0][1];
-    H[2][0] = H[0][2];
-    H[2][1] = H[1][2];
-    float d[3];
-    solve_normal_equations(H, g, d);
-    // T <- dT * T (the increment is expressed in the target frame)
-    struct Icp2dPose dT = { d[0], d[1], d[2] };
-    T = icp2d_pose_compose(&dT, &T);
-    it++;
-    if (sqrtf(d[0] * d[0] + d[1] * d[1]) < config->convergence_eps && fabsf(d[2]) < config->convergence_eps) {
-      break;
-    }
-  }
-
-  // quality of the final fit
-  float c = cosf(T.theta), s = sinf(T.theta);
-  uint16_t nin = 0;
-  float sum_r2 = 0.f, sxx = 0.f, sxy = 0.f, syy = 0.f;
-  for (uint16_t i = 0; i < source->n; i++) {
-    float px = T.x + c * source->x[i] - s * source->y[i];
-    float py = T.y + s * source->x[i] + c * source->y[i];
-    float d2;
-    int16_t j = nearest(target, px, py, config->inlier_dist, &d2);
-    if (j < 0) { continue; }
-    nin++;
-    float nx = target->nx[j], ny = target->ny[j];
-    float r = nx * (px - target->x[j]) + ny * (py - target->y[j]);
-    sum_r2 += r * r;
-    sxx += nx * nx;
-    sxy += nx * ny;
-    syy += ny * ny;
-  }
-  result->pose = T;
-  result->iterations = it;
-  result->correspondences = ncorr;
-  result->inlier_ratio = source->n > 0 ? (float)nin / (float)source->n : 0.f;
-  if (nin > 0) {
-    result->rmse = sqrtf(sum_r2 / nin);
-    result->conditioning = smallest_eigen2(sxx / nin, sxy / nin, syy / nin, NULL, NULL);
-  } else {
-    result->rmse = INFINITY;
-    result->conditioning = 0.f;
-  }
-  return true;
+  struct Icp2dMatch m;
+  icp2d_match_start(&m, source, target, guess, config);
+  while (!icp2d_match_step(&m, UINT16_MAX)) {}
+  return icp2d_match_result(&m, result);
 }

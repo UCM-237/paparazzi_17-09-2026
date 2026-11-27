@@ -89,6 +89,8 @@
 
     <!-- gyro integral, raw GPS and (NPS) true pose for offline SLAM -->
     <module name="slam_telemetry"/>
+    <!-- hybrid SLAM: lidar odometry on board, SLAM_ICP for the companion computer -->
+    <module name="slam_icp"/>
 
     <module name="nav"  type="rover_base"> 
       <define name="ROVER_BASE_SEND_TRAJECTORY" value="FALSE"/>

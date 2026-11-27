@@ -53,6 +53,8 @@
       <message name="SLAM_ODOM"              period="0.1"/>
       <message name="SLAM_GPS"               period="0.05"/>
       <message name="SLAM_TRUTH"             period="0.1"/>
+      <!-- hybrid SLAM (slam_icp): one keyframe result per message, ~4 keyframes/s at most -->
+      <message name="SLAM_ICP"               period="0.1"/>
       <message name="ROVER_CTRL"             period="0.50"/>
       <!-- <message name="ACTUATORS"	             period="0.50"/> -->
 

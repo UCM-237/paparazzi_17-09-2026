@@ -1817,7 +1817,37 @@
       <field name="psi" type="float" unit="rad">heading, clockwise from north</field>
     </message>
 
-    <!-- 188 is free -->
+    <message name="SLAM_ICP" id="188">
+      <description>
+        Lidar odometry on board (module slam_icp): ICP between a new keyframe of
+        the RPLIDAR and the previous one, with its quality measures, whether
+        good or not (the receiver decides). Poses in the body frame of the
+        previous keyframe, x forward, y left, theta counter-clockwise. The
+        stamps are those of the revolutions in RPLIDAR_SCAN.
+      </description>
+      <field name="kf_id" type="uint16">keyframe number (the previous one is kf_id - 1)</field>
+      <field name="stamp" type="uint32" unit="ms">autopilot time at the end of the revolution</field>
+      <field name="duration" type="uint16" unit="ms">duration of the revolution</field>
+      <field name="stamp_prev" type="uint32" unit="ms">same for the previous keyframe</field>
+      <field name="duration_prev" type="uint16" unit="ms"/>
+      <field name="x" type="float" unit="m">ICP pose of this keyframe in the previous one</field>
+      <field name="y" type="float" unit="m"/>
+      <field name="theta" type="float" unit="rad" alt_unit="deg"/>
+      <field name="guess_x" type="float" unit="m">dead reckoning (initial guess of the ICP)</field>
+      <field name="guess_y" type="float" unit="m"/>
+      <field name="guess_theta" type="float" unit="rad" alt_unit="deg"/>
+      <field name="inlier_ratio" type="float">fraction of points within the inlier distance</field>
+      <field name="rmse" type="float" unit="m">point-to-line RMS error of the inliers</field>
+      <field name="conditioning" type="float">0 = translation undetermined in some direction, 0.5 = well constrained</field>
+      <field name="iterations" type="uint8"/>
+      <field name="nb_points" type="uint16">points of this keyframe after the voxel filter</field>
+      <field name="status" type="uint8" values="OK|NO_MATCH|FIRST"/>
+      <field name="cpu_us" type="uint32" unit="us">time spent in the steps of the ICP job (scan, match, index)</field>
+      <field name="latency_us" type="uint32" unit="us">from the start of the job to its result</field>
+      <field name="max_step_us" type="uint16" unit="us">longest step of the job (longest time taken from the main loop at once)</field>
+      <field name="nb_busy" type="uint16">keyframes delayed because the ICP was still running</field>
+    </message>
+
     <!-- 189 is free -->
     <!-- 190 is free -->
     <!-- 191 is free -->

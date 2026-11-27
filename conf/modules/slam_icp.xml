@@ -1,0 +1,42 @@
+<!DOCTYPE module SYSTEM "module.dtd">
+<module name="slam_icp" dir="slam">
+  <doc>
+    <description>
+      Lidar odometry on board for the hybrid SLAM: point-to-line ICP between
+      consecutive keyframes of the RPLIDAR (same algorithm as the offline SLAM
+      of pprz-rover-slam). A keyframe is taken when the dead reckoning since the
+      last one (integrated gyro of slam_telemetry, distance from the GPS ground
+      speed) exceeds a translation or a rotation; it is matched against the
+      previous keyframe and the result goes out in SLAM_ICP with its quality
+      measures, for the companion computer that builds the pose graph.
+      The ICP advances by small steps, one per event call, so that the main
+      loop is never blocked for long (bare metal or ChibiOS, and NPS).
+      The scan size follows RPLIDAR_NB_BINS (360 or 500 for all the C1 points;
+      a keyframe takes about 7 kB with 360 bins, 9.5 kB with 500).
+      Add SLAM_ICP to the telemetry.
+    </description>
+    <define name="SLAM_ICP_MIN_TRANSLATION" value="0.3" unit="m" description="keyframe after this translation"/>
+    <define name="SLAM_ICP_MIN_ROTATION" value="0.2" unit="rad" description="keyframe after this rotation"/>
+    <define name="SLAM_ICP_MIN_POINTS" value="20" description="revolutions with fewer returns are skipped"/>
+    <define name="SLAM_ICP_VOXEL" value="0.05" unit="m" description="voxel of the downsampling (0 = none)"/>
+    <define name="SLAM_ICP_RANGE_MIN" value="RPLIDAR_MIN_RANGE" unit="m" description="shorter ranges are ignored"/>
+    <define name="SLAM_ICP_RANGE_MAX" value="12." unit="m" description="longer ranges are ignored"/>
+    <define name="SLAM_ICP_MAX_ITERATIONS" value="30" description="Gauss-Newton iterations"/>
+    <define name="SLAM_ICP_MAX_CORRESPONDENCE_DIST" value="0.5" unit="m" description="correspondences farther away are ignored"/>
+    <define name="SLAM_ICP_INLIER_DIST" value="0.1" unit="m" description="distance for a point to count as inlier"/>
+    <define name="SLAM_ICP_GPS_ID" value="ABI_BROADCAST" description="ABI sender of the GPS"/>
+    <define name="SLAM_ICP_STEP_POINTS" value="64" description="source points or normals per event call (bounds the time taken from the main loop)"/>
+  </doc>
+  <dep>
+    <depends>lidar_rplidar,slam_telemetry,gps</depends>
+  </dep>
+  <header>
+    <file name="slam_icp.h"/>
+  </header>
+  <init fun="slam_icp_init()"/>
+  <event fun="slam_icp_event()"/>
+  <makefile>
+    <!-- icp2d.c is included by slam_icp.c, sized from RPLIDAR_NB_BINS -->
+    <file name="slam_icp.c"/>
+  </makefile>
+</module>

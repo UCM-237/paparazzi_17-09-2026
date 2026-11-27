@@ -221,6 +221,40 @@ static void test_match_corridor(void)
   CHECK(res.conditioning < 0.02f, "corridor: conditioning %.3f, expected ~0", res.conditioning);
 }
 
+/** Indexing and matching by small steps give exactly the result of the one-call functions */
+static void test_incremental(void)
+{
+  uint16_t ra[NB_BINS], rb[NB_BINS];
+  ray_cast(room, sizeof(room) / sizeof(room[0]), -1.0, 0.5, 0.6, 12., 0.01, ra);
+  ray_cast(room, sizeof(room) / sizeof(room[0]), -0.8, 0.7, 0.8, 12., 0.01, rb);
+  static struct Icp2dScan t1, t2;
+  icp2d_scan_from_ranges_mm(&t1, ra, NB_BINS, 0.f, (float)DEG, 0.05f, 12.f, 0.05f);
+  icp2d_scan_from_ranges_mm(&source, rb, NB_BINS, 0.f, (float)DEG, 0.05f, 12.f, 0.05f);
+  t2 = t1;
+  icp2d_scan_index(&t1, cfg.max_correspondence_dist);
+  icp2d_scan_index_start(&t2, cfg.max_correspondence_dist);
+  int steps = 0;
+  while (!icp2d_scan_index_step(&t2, 7)) { steps++; }
+  CHECK(steps == (t2.n - 1) / 7, "%d index steps for %d points", steps, t2.n);
+  CHECK(memcmp(t1.nx, t2.nx, sizeof(t1.nx)) == 0 && memcmp(t1.ny, t2.ny, sizeof(t1.ny)) == 0,
+        "incremental normals differ");
+
+  struct Icp2dPose guess = {0.15f, 0.25f, 0.15f};
+  struct Icp2dResult whole, part;
+  bool ok_whole = icp2d_match(&source, &t1, &guess, &cfg, &whole);
+  for (uint16_t budget = 1; budget <= 7; budget += 6) {
+    struct Icp2dMatch m;
+    icp2d_match_start(&m, &source, &t2, &guess, &cfg);
+    int calls = 1;
+    while (!icp2d_match_step(&m, budget)) { calls++; }
+    bool ok_part = icp2d_match_result(&m, &part);
+    CHECK(ok_whole && ok_part && memcmp(&whole, &part, sizeof(whole)) == 0,
+          "budget %d: incremental match differs", budget);
+    // one call per budget points, plus the pass ends
+    CHECK(calls >= (whole.iterations + 1) * source.n / budget, "budget %d: only %d calls", budget, calls);
+  }
+}
+
 static void test_match_failures(void)
 {
   struct Icp2dResult res;
@@ -250,6 +284,7 @@ int main(void)
   test_normals();
   test_match_room();
   test_match_corridor();
+  test_incremental();
   test_match_failures();
   printf("sizeof(struct Icp2dScan) = %zu bytes\n", sizeof(struct Icp2dScan));
   if (failures == 0) {
