@@ -47,6 +47,14 @@
 #define STM32F767xx
 
 /*
+ * USB VBUS is not sensed on PA9: PA9 is UART1 TX. Without this, the OTG core
+ * senses VBUS on PA9 (GCCFG_VBDEN) and the USB only connects while UART1 TX
+ * stays high. The USB cable is detected by Paparazzi on SDLOG_USB_VBUS_PIN.
+ */
+#define BOARD_OTG_NOVBUSSENS
+
+
+/*
  * IO pins assignments.
  */
 #define	S1                             0U

@@ -45,13 +45,13 @@ extern bool serial_msg_setting;
 
 
 /* Macros for bit manipulation */
-#define SET_BIT(buffer, N)     ((buffer) |= (1 << (N)))
-#define CLEAR_BIT(buffer, N)   ((buffer) &= ~(1 << (N)))
-#define CHECK_BIT(buffer, N)   (((buffer) & (1 << (N))) != 0)
-#define RESET_BUFFER(buffer)   ((buffer) = 0)
-#define SET_BIT_IF(counter, interval, buffer, message) \
+#define SERIAL_SET_BIT(buffer, N)     ((buffer) |= (1U << (N)))
+#define SERIAL_CLEAR_BIT(buffer, N)   ((buffer) &= ~(1U << (N)))
+#define SERIAL_CHECK_BIT(buffer, N)   (((buffer) & (1U << (N))) != 0)
+#define SERIAL_RESET_BUFFER(buffer)   ((buffer) = 0)
+#define SERIAL_SET_BIT_IF(counter, interval, buffer, message) \
     if ((counter) % (interval) == 0) { \
-        SET_BIT(buffer, message); \
+        SERIAL_SET_BIT(buffer, message); \
     }
 
 

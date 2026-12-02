@@ -29,7 +29,9 @@
 
 
 #include "modules/com/serial_com.h"
+#if USE_LIDAR_TFMINI
 #include "modules/lidar/tfmini.h"
+#endif
 #include "mcu_periph/sys_time.h"
 #include "generated/airframe.h"
 #include "generated/modules.h"
@@ -362,7 +364,7 @@ void serial_read_message(void){
 
 		case SR_HOME:	// Este es para procesar el home request
 			// parse_HOME();		// REVISAR ESTO 
-			SET_BIT(msg_buffer, HOME_RESPONSE);
+			SERIAL_SET_BIT(msg_buffer, HOME_RESPONSE);
 			serial_msg.error_last = SERIAL_BR_ERR_NONE;
  			break;
  		
@@ -666,42 +668,42 @@ void serial_ping()
 	// Aqui a lo mejor habria que comprobar que solo se active uno (depende de lo se necesite)
 	// Comentado para que no moleste con los rovers
 	// if (radio_control_get(RADIO_GAIN2)>0){
-	// 	RESET_BUFFER(msg_buffer);
-	// 	SET_BIT(msg_buffer, SONDA_UP);
+	// 	SERIAL_RESET_BUFFER(msg_buffer);
+	// 	SERIAL_SET_BIT(msg_buffer, SONDA_UP);
 	// }
 	// else if (radio_control_get(RADIO_GAIN2)<0){
-	// 	RESET_BUFFER(msg_buffer);
-	// 	SET_BIT(msg_buffer, SONDA_DOWN);
+	// 	SERIAL_RESET_BUFFER(msg_buffer);
+	// 	SERIAL_SET_BIT(msg_buffer, SONDA_DOWN);
 	// }
 
 
 	if (now_s > (last_s + SEND_INTERVAL)) {
 		
 		last_s = now_s;
-		CLEAR_BIT(msg_buffer, END_MESSAGE);	// Por si acaso
-		while (!CHECK_BIT(msg_buffer, END_MESSAGE)){
+		SERIAL_CLEAR_BIT(msg_buffer, END_MESSAGE);	// Por si acaso
+		while (!SERIAL_CHECK_BIT(msg_buffer, END_MESSAGE)){
 	
-			if(CHECK_BIT(msg_buffer, TELEMETRY_SN)){
+			if(SERIAL_CHECK_BIT(msg_buffer, TELEMETRY_SN)){
 				serial_snd.msg_length=26;
 
 				msg_byte = set_header(PPZ_TELEMETRY_BYTE);
 				set_telemetry_message(msg_byte);
 
 				send_full_message(serial_snd.msg_length);
-				CLEAR_BIT(msg_buffer, TELEMETRY_SN);
+				SERIAL_CLEAR_BIT(msg_buffer, TELEMETRY_SN);
 			}
 
-			else if(CHECK_BIT(msg_buffer, GPS_MESSAGE)){
+			else if(SERIAL_CHECK_BIT(msg_buffer, GPS_MESSAGE)){
 				serial_snd.msg_length = 20;
 
 				msg_byte = set_header(PPZ_GPS_BYTE);
 				set_gps_message(msg_byte);
 
 				send_full_message(serial_snd.msg_length);
-				CLEAR_BIT(msg_buffer, GPS_MESSAGE); 
+				SERIAL_CLEAR_BIT(msg_buffer, GPS_MESSAGE); 
 			}
 
-			else if(CHECK_BIT(msg_buffer, IMU_MESSAGE)){
+			else if(SERIAL_CHECK_BIT(msg_buffer, IMU_MESSAGE)){
 				serial_snd.msg_length=21;
 
 				msg_byte = set_header(PPZ_IMU_BYTE);				
@@ -709,10 +711,10 @@ void serial_ping()
 
 				send_full_message(serial_snd.msg_length);
 
-				CLEAR_BIT(msg_buffer, IMU_MESSAGE); 
+				SERIAL_CLEAR_BIT(msg_buffer, IMU_MESSAGE); 
 			}
 
-			else if(CHECK_BIT(msg_buffer, HOME_RESPONSE)){
+			else if(SERIAL_CHECK_BIT(msg_buffer, HOME_RESPONSE)){
 				serial_snd.msg_length=20;
 
 				msg_byte = set_header(PPZ_HOME_BYTE);
@@ -732,38 +734,46 @@ void serial_ping()
 				for(int i=0;i<4;i++) serial_snd.msgData[i+14]=msg_gps[i+1];
 				
 				send_full_message(serial_snd.msg_length);
-				CLEAR_BIT(msg_buffer, HOME_RESPONSE); 
+				SERIAL_CLEAR_BIT(msg_buffer, HOME_RESPONSE); 
 
 			}
 
-			else if(CHECK_BIT(msg_buffer, LIDAR_MESSAGE)){
+			else if(SERIAL_CHECK_BIT(msg_buffer, LIDAR_MESSAGE)){
 				serial_snd.msg_length=14;
 
 				msg_byte = set_header(PPZ_LIDAR_BYTE);
 
 				uint8_t lidar_hex[4]={0,0,0,0};
+#if USE_LIDAR_TFMINI
 				ftoh(tfmini.distance, lidar_hex, 4);
+#else
+				ftoh(0.f, lidar_hex, 4);	// no TFMini
+#endif
 				for(int i=0;i<4;i++) serial_snd.msgData[i+msg_byte]=lidar_hex[i];
 				msg_byte += 4;
 
 				memset(lidar_hex,0,4);
+#if USE_LIDAR_TFMINI
 				ftoh(tf_servo.ang, lidar_hex, 4);
+#else
+				ftoh(0.f, lidar_hex, 4);
+#endif
 				for(int i=0;i<4;i++) serial_snd.msgData[i+msg_byte]=lidar_hex[i];
 
 				send_full_message(serial_snd.msg_length);
-				CLEAR_BIT(msg_buffer, LIDAR_MESSAGE);
+				SERIAL_CLEAR_BIT(msg_buffer, LIDAR_MESSAGE);
 			}
 
 			// ---- BEGIN UNUSED ---------
-			else if(CHECK_BIT(msg_buffer, SONDA_RQ)){
+			else if(SERIAL_CHECK_BIT(msg_buffer, SONDA_RQ)){
 				serial_snd.msg_length=6;
 				msg_byte = set_header(PPZ_SONAR_BYTE);
 
 				send_full_message(serial_snd.msg_length);
-				CLEAR_BIT(msg_buffer, SONDA_RQ); 
+				SERIAL_CLEAR_BIT(msg_buffer, SONDA_RQ); 
 			}
 
-			else if(CHECK_BIT(msg_buffer, SONDA_UP)){
+			else if(SERIAL_CHECK_BIT(msg_buffer, SONDA_UP)){
 				// Pendiente de copiar
 				// (tendria que implementar aqui algo de prueba para ver si funciona)
 				serial_snd.msg_length=6;
@@ -771,20 +781,20 @@ void serial_ping()
 				
 				serial_snd.confidence = 10;	// TEST
 				send_full_message(serial_snd.msg_length);
-				CLEAR_BIT(msg_buffer, SONDA_UP); 
+				SERIAL_CLEAR_BIT(msg_buffer, SONDA_UP); 
 			}
 
-			else if(CHECK_BIT(msg_buffer, SONDA_DOWN)){
+			else if(SERIAL_CHECK_BIT(msg_buffer, SONDA_DOWN)){
 				// (mismo caso que UP)
 				serial_snd.msg_length=6;
 				msg_byte = set_header(PPZ_SONDA_DOWN_BYTE);
 
 				serial_snd.confidence = 20;
 				send_full_message(serial_snd.msg_length);
-				CLEAR_BIT(msg_buffer, SONDA_DOWN); 
+				SERIAL_CLEAR_BIT(msg_buffer, SONDA_DOWN); 
 			}
 			
-			// else if(CHECK_BIT(msg_buffer, MEASURE_SN)){
+			// else if(SERIAL_CHECK_BIT(msg_buffer, MEASURE_SN)){
 			// No funciona en el rover
 			// 	serial_snd.msg_length=26;
 			// 	msg_byte = set_header(PPZ_MEASURE_BYTE);
@@ -802,26 +812,26 @@ void serial_ping()
 			// 	serial_snd.msgData[22]=sonar_data->confidence;
 			// 	serial_snd.msgData[23]=modo_medida;
 			// 	send_full_message(serial_snd.msg_length);
-			// 	CLEAR_BIT(msg_buffer, MEASURE_SN); 
+			// 	SERIAL_CLEAR_BIT(msg_buffer, MEASURE_SN); 
 			// }
 
 			// ---- END UNUSED ---------
 
 			else{	 
 				// Si llega a aqui es que no quedan mensajes que mandar
-				RESET_BUFFER(msg_buffer);	// Por si acaso
-				SET_BIT(msg_buffer, END_MESSAGE);
+				SERIAL_RESET_BUFFER(msg_buffer);	// Por si acaso
+				SERIAL_SET_BIT(msg_buffer, END_MESSAGE);
 			}
 		
 		} // end WHILE
 
-		RESET_BUFFER(msg_buffer);
+		SERIAL_RESET_BUFFER(msg_buffer);
 
 			// Set the messages to sent in the next iteration
-		SET_BIT_IF(counter, TIME_TELEMETRY, msg_buffer, TELEMETRY_SN);
-		SET_BIT_IF(counter, TIME_IMU, msg_buffer, IMU_MESSAGE);
-		SET_BIT_IF(counter, TIME_GPS, msg_buffer, GPS_MESSAGE);
-		SET_BIT_IF(counter, TIME_LIDAR, msg_buffer, LIDAR_MESSAGE);
+		SERIAL_SET_BIT_IF(counter, TIME_TELEMETRY, msg_buffer, TELEMETRY_SN);
+		SERIAL_SET_BIT_IF(counter, TIME_IMU, msg_buffer, IMU_MESSAGE);
+		SERIAL_SET_BIT_IF(counter, TIME_GPS, msg_buffer, GPS_MESSAGE);
+		SERIAL_SET_BIT_IF(counter, TIME_LIDAR, msg_buffer, LIDAR_MESSAGE);
 
 		counter = (counter >= 255) ? 0 : counter + 1;
 

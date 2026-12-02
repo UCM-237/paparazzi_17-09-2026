@@ -28,7 +28,14 @@
 #include "mcu_periph/ram_arch.h"
 
 
-static THD_WORKING_AREA(mass_storage_thread_wa, 1024);
+/* 1 KB was enough with the SDIO driver, but with the SD card on SPI
+ * (MMC_SPI driver, e.g. Matek F405-WING) each blkRead/blkWrite goes much
+ * deeper and overflowed it: the stack check then halts the whole system
+ * as soon as the PC reads the first block. */
+#ifndef USB_MSD_THREAD_STACK_SIZE
+#define USB_MSD_THREAD_STACK_SIZE 4096
+#endif
+static THD_WORKING_AREA(mass_storage_thread_wa, USB_MSD_THREAD_STACK_SIZE);
 
 static USBMassStorageDriver UMSD;
 /* Request types */

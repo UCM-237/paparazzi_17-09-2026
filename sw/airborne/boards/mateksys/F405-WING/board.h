@@ -19,6 +19,11 @@
 
 #define STM32_VDD                   330U
 
+/* USB VBUS is sensed on PC13 (USB_VBUS), not on PA9: PA9 is UART1 TX.
+ * Without this, the OTG core senses VBUS on PA9 and the USB only connects
+ * while UART1 TX stays high (not with the XBee telemetry running). */
+#define BOARD_OTG_NOVBUSSENS
+
 #define STM32F405xx
 
 /*

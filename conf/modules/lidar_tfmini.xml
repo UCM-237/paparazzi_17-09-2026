@@ -42,6 +42,8 @@
     <define name="USE_$(TFMINI_PORT_UPPER)"/>
     <define name="$(TFMINI_PORT_UPPER)_BAUD" value="$(TFMINI_BAUD)"/>
     <define name="TFMINI_PORT" value="$(TFMINI_PORT_LOWER)"/>
+    <!-- lets other code (rover guidance, serial_com, ins_ekf) use the TFMini only when it is loaded -->
+    <define name="USE_LIDAR_TFMINI" value="TRUE"/>
 
     <configure name="USE_TFMINI_AGL" default="0"/>
     <configure name="TFMINI_COMPENSATE_ROTATION" default="0"/>

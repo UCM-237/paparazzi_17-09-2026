@@ -83,6 +83,10 @@ def generate(hdr, pins):
     w("/* no 32 kHz crystal: PC14/PC15 are used as GPIO */\n")
     w("#if !defined(STM32_LSECLK)\n#define STM32_LSECLK                0U\n#endif\n\n")
     w("#define STM32_VDD                   330U\n\n")
+    w("/* USB VBUS is sensed on PC13 (USB_VBUS), not on PA9: PA9 is UART1 TX.\n"
+      " * Without this, the OTG core senses VBUS on PA9 and the USB only connects\n"
+      " * while UART1 TX stays high (not with the XBee telemetry running). */\n")
+    w("#define BOARD_OTG_NOVBUSSENS\n\n")
     w(f"#define {hdr['MCU']}\n\n")
 
     table = {pt: [pins.get(pt, {}).get(n) or default_pin(pt, n) for n in range(16)]

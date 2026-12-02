@@ -19,6 +19,7 @@
     <define name="RPLIDAR_MOUNT_ANGLE" value="0." description="angle of the lidar 0 deg mark from the rover front, clockwise [deg]"/>
     <define name="RPLIDAR_MIRROR" value="FALSE|TRUE" description="TRUE if mounted upside down"/>
     <define name="RPLIDAR_MIN_RANGE" value="0.05" description="ignore closer points [m]"/>
+    <define name="RPLIDAR_SPINUP_TIMEOUT" value="3." description="time to receive the first point after the SCAN descriptor, while the motor spins up [s]"/>
     <define name="RPLIDAR_NB_BINS" value="360" description="bins of a revolution"/>
     <define name="RPLIDAR_NB_SECTORS" value="36" description="sectors in the RPLIDAR message"/>
     <define name="RPLIDAR_SEND_SCAN" value="FALSE|TRUE" description="send whole revolutions (RPLIDAR_SCAN messages, for offline SLAM); add RPLIDAR_SCAN to the telemetry"/>

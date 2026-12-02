@@ -41,6 +41,13 @@
 #define RPLIDAR_STOP_WAIT     0.1f   // s between STOP and SCAN
 #define RPLIDAR_SCAN_TIMEOUT  1.0f   // s to receive the SCAN descriptor
 #define RPLIDAR_DATA_TIMEOUT  0.5f   // s without valid points while scanning
+/* The C1 answers SCAN with the descriptor at once, but sends the first points
+ * only when its motor is up to speed (about 1 s). With only DATA_TIMEOUT for
+ * the first point, the driver restarted before that: the motor started and
+ * stopped in a loop and no point ever arrived. */
+#ifndef RPLIDAR_SPINUP_TIMEOUT
+#define RPLIDAR_SPINUP_TIMEOUT 3.0f  // s to receive the first point after the descriptor
+#endif
 
 struct Rplidar rplidar;
 
@@ -165,6 +172,7 @@ static void handle_node(const struct RplidarNode *node)
 {
   float now = get_sys_time_float();
   rplidar.last_node_time = now;
+  rplidar.got_node = true;
 
   if (node->start) {
     if (rplidar.have_start) {
@@ -244,6 +252,7 @@ void rplidar_periodic(void)
       if (dt >= RPLIDAR_STOP_WAIT) {
         rplidar_parser_reset(&rplidar.parser);
         rplidar.have_start = false;
+        rplidar.got_node = false;
         send_cmd(RPLIDAR_CMD_SCAN);
         set_status(RPLIDAR_WAIT_SCAN);
       }
@@ -255,7 +264,8 @@ void rplidar_periodic(void)
       }
       break;
     case RPLIDAR_SCANNING:
-      if (now - rplidar.last_node_time > RPLIDAR_DATA_TIMEOUT) {
+      if (now - rplidar.last_node_time >
+          (rplidar.got_node ? RPLIDAR_DATA_TIMEOUT : RPLIDAR_SPINUP_TIMEOUT)) {
         rplidar.restarts++;
         rplidar.scan_freq = 0.f;
         clear_scan(&rplidar.scan);

@@ -33,7 +33,17 @@
 #include "state.h"
 
 #include "filters/pid.h" // Used for p+i speed controller
+/* TFMini range finder for the obstacle avoidance, only when the lidar_tfmini
+ * module is loaded. Without it the distance is 0, which is below min_distance:
+ * no obstacle, as with a TFMini module and no sensor connected. */
+#if USE_LIDAR_TFMINI
 #include "modules/lidar/tfmini.h"
+static inline void lidar_update(void) { tfmini_event(); }
+static inline float lidar_distance(void) { return tfmini.distance; }
+#else
+static inline void lidar_update(void) {}
+static inline float lidar_distance(void) { return 0.f; }
+#endif
 
 #include <math.h>
 #include <stdio.h>
@@ -132,10 +142,10 @@ void rover_guidance_steering_init(void)
 
   // Mov avg init Speed and distance
   float speed = stateGetHorizontalSpeedNorm_f();
-  tfmini_event();
+  lidar_update();
   for(int k = 0; k < MOV_AVG_M; k++){
     mvg_avg[k] = speed;
-    mvg_avg_dist[k] = tfmini.distance;
+    mvg_avg_dist[k] = lidar_distance();
   }
   speed_avg = speed;
 
@@ -149,8 +159,8 @@ void rover_guidance_steering_init(void)
   rollover_protection.max_radius_curvature = 10; // TODO: Remove magic numbers
 
   // Initialize distance protection
-  tfmini_event();
-  obstacle_avoidance.distance = tfmini.distance;
+  lidar_update();
+  obstacle_avoidance.distance = lidar_distance();
   obstacle_avoidance.use_obstacle_avoidance = 1;
   obstacle_avoidance.use_speed_function = 0;
   obstacle_avoidance.max_distance = 2.0;
@@ -326,8 +336,8 @@ void rover_guidance_steering_speed_ctrl_lyap(float dv_sp)
 void rover_guidance_steering_update_measurment(void)
 {
   obstacle_avoidance.distance = obstacle_avoidance.distance - mvg_avg_dist[ptr_avg_dist]/MOV_AVG_M;
-  tfmini_event();
-  mvg_avg_dist[ptr_avg_dist] = tfmini.distance;
+  lidar_update();
+  mvg_avg_dist[ptr_avg_dist] = lidar_distance();
   obstacle_avoidance.distance = obstacle_avoidance.distance + mvg_avg_dist[ptr_avg_dist]/MOV_AVG_M;
   ptr_avg_dist = (ptr_avg_dist + 1) % MOV_AVG_M;
 }

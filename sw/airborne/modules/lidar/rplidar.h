@@ -97,6 +97,7 @@ struct Rplidar {
   uint16_t restarts;            ///< STOP/SCAN sequences sent after a timeout
   float status_time;            ///< time of the last status change [s]
   float last_node_time;         ///< time of the last valid node [s]
+  bool got_node;                ///< a valid node was received since SCAN
   float last_rev_time;          ///< time of the last revolution start [s]
   uint32_t scan_stamp_ms;       ///< autopilot time at the end of the last revolution [ms]
   uint16_t scan_duration_ms;    ///< duration of the last revolution [ms]
