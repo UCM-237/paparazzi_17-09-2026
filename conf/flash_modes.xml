@@ -10,8 +10,18 @@
       <board name="naze32*"/>
     </boards>
   </mode>
-  <mode name="SERIAL (Matek)">
+  <mode name="SERIAL (Matek, ttyUSB0)">
     <variable name="FLASH_MODE" value="SERIAL_MATEK"/>
+    <variable name="SERIAL_PORT" value="/dev/ttyUSB0"/>
+    <variable name="STM32FLASH_BAUD" value="57600"/>
+    <boards>
+      <board name="matek_.*"/>
+    </boards>
+  </mode>
+  <mode name="SERIAL (Matek, ttyACM0)">
+    <variable name="FLASH_MODE" value="SERIAL_MATEK"/>
+    <variable name="SERIAL_PORT" value="/dev/ttyACM0"/>
+    <variable name="STM32FLASH_BAUD" value="57600"/>
     <boards>
       <board name="matek_.*"/>
     </boards>

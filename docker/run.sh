@@ -86,7 +86,7 @@ fi
 
 # try to detect which USB devices to pass to the container automatically
 # set DISABLE_USB=1 to turn it off
-if [ -z "$DISABLE_USB" ]; then
+if [ -z "$DISABLE_USB" ] && [ -z "$PRIVILEGED_USB" ]; then
     # get major/minor docker version without the dot
     DOCKER_VERSION=$(docker version | grep -m 1 Version: | awk '{print $2}' | cut -f1,2 -d. | tr -d .)
     # docker should support relative symlinks for --device options since 1.12
@@ -99,6 +99,20 @@ if [ -z "$DISABLE_USB" ]; then
     if [ -n "$USB_OPTS" ]; then
         echo Passing auto-detected USB devices: $USB_OPTS
     fi
+fi
+
+# hotplug access without --privileged: share host /dev so devices plugged in
+# after start (DFU boards re-enumerate with a new /dev/bus/usb node, serial
+# adapters) show up, and allow the device classes in the cgroup
+#   189 = raw USB (/dev/bus/usb/*/*, used by dfu-util/libusb)
+#   166 = ttyACM*   188 = ttyUSB*
+# set DISABLE_USB_HOTPLUG=1 to turn it off
+if [ -z "$PRIVILEGED_USB" ] && [ -z "$DISABLE_USB_HOTPLUG" ] && [ $UNAME == "Linux" ]; then
+    USB_HOTPLUG_OPTS=(--volume=/dev:/dev
+        "--device-cgroup-rule=c 189:* rmw"
+        "--device-cgroup-rule=c 166:* rmw"
+        "--device-cgroup-rule=c 188:* rmw")
+    echo "USB hotplug enabled (/dev shared, raw USB + ttyACM/ttyUSB allowed)"
 fi
 
 
@@ -116,6 +130,7 @@ docker run \
     ${X_WINDOW_OPTS} \
     ${PULSE_AUDIO_OPTS} \
     ${USB_OPTS} \
+    "${USB_HOTPLUG_OPTS[@]}" \
     ${SHARE_PAPARAZZI_HOME_OPTS} \
     -e LOCAL_USER_ID=`id -u` \
     -e LOCAL_GROUP_ID=`id -g` \

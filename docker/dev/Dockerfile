@@ -5,6 +5,7 @@ LABEL maintainer="felix.ruess@gmail.com"
 RUN DEBIAN_FRONTEND=noninteractive apt-get update && apt-get install -y \
     terminator \
     vim \
+    stm32flash \
     && rm -rf /var/lib/apt/lists/*
 
 # Clean up APT when done.
