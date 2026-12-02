@@ -195,6 +195,8 @@ Options of `logger_rover_csv`: `LOGGER_ROVER_CSV_FREQ` (lines per second, defaul
 
 Add or remove messages as needed. A message cannot be sent faster than the rover's `PERIODIC_FREQUENCY` (100 Hz on the UCM rovers). The `Main` process is unchanged, so the radio link carries the same data as before.
 
+**Lidar scans (RPLIDAR C1).** The process also records `RPLIDAR` (36 sectors and the driver state, 10 Hz) and `RPLIDAR_SCAN` every 0.025 s: one revolution is 4 chunks of 90 bins, so every revolution of the C1 (10 Hz) is recorded, about 8 KB/s. `RPLIDAR_SCAN` is only sent when the airframe sets `<define name="RPLIDAR_SEND_SCAN" value="TRUE"/>` in the `lidar_rplidar` module (Rover\_Pepa\_ChibiOS does). It is not in the `Main` process: the chunks of a scan are shared by all the processes, so a radio copy would take chunks away from the SD card. To record fewer scans, raise the period: 0.05 gives one revolution out of two. After `sd2log.py`, the scans are in the `.data` file like any other message.
+
 ### Step 4. Record
 
 1. Power the rover **from its battery**, not only from USB (see the note below).

@@ -92,6 +92,8 @@
       <configure name="RPLIDAR_PORT" value="UART6"/>
       <configure name="RPLIDAR_BAUD" value="B460800"/>
       <define name="RPLIDAR_MOUNT_ANGLE" value="0."/>
+      <!-- whole revolutions (RPLIDAR_SCAN), recorded on the SD card by the flight recorder -->
+      <define name="RPLIDAR_SEND_SCAN" value="TRUE"/>
     </module>
 
     <module name="nav"  type="rover_base"> 

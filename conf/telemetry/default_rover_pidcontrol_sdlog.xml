@@ -48,8 +48,8 @@
       <message name="GVF"                    period="0.5"/>
       <message name="LIDAR"                  period="0.05"/>
       <message name="RPLIDAR"                period="0.5"/>
-      <!-- offline SLAM (Rover_Lidar): 1 scan/s in 4 chunks, gyro 10 Hz, every GPS fix -->
-      <message name="RPLIDAR_SCAN"           period="0.25"/>
+      <!-- RPLIDAR_SCAN is in the FlightRecorder process only: the chunks of a scan are
+           shared by all the processes, so it cannot be on the radio as well -->
       <message name="SLAM_ODOM"              period="0.1"/>
       <message name="SLAM_GPS"               period="0.05"/>
       <message name="SLAM_TRUTH"             period="0.1"/>
@@ -128,6 +128,10 @@
       <message name="IMU_MAG_SCALED"         period="0.1"/>
       <message name="ENERGY"                 period="0.5"/>
       <message name="LIDAR"                  period="0.05"/>
+      <!-- RPLIDAR C1 (lidar_rplidar): sectors and driver state, and every revolution
+           (10 Hz) in 4 chunks of 90 bins, about 8 KB/s; needs RPLIDAR_SEND_SCAN -->
+      <message name="RPLIDAR"                period="0.1"/>
+      <message name="RPLIDAR_SCAN"           period="0.025"/>
       <message name="ALIVE"                  period="2.7"/>
     </mode>
   </process>
