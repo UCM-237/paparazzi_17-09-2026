@@ -1,0 +1,30 @@
+<!DOCTYPE module SYSTEM "module.dtd">
+<module name="uart_heartbeat" dir="debug">
+  <doc>
+    <description>
+      Debug: a plain text line on a UART every second, to see that the
+      firmware is running with nothing else connected (a USB-serial adapter on
+      the UART pins and any serial terminal: screen, minicom, picocom).
+      Each line: "pprz ac=AC_ID alive n=COUNT t=UPTIME_S mode=AP_MODE gps=FIX sv=SATS".
+      The port must not be used by another module (telemetry, GPS...).
+    </description>
+    <configure name="UART_HEARTBEAT_PORT" value="UART1" description="UART of the heartbeat"/>
+    <configure name="UART_HEARTBEAT_BAUD" value="B115200" description="baudrate"/>
+  </doc>
+  <dep>
+    <depends>uart,gps</depends>
+  </dep>
+  <header>
+    <file name="uart_heartbeat.h"/>
+  </header>
+  <init fun="uart_heartbeat_init()"/>
+  <periodic fun="uart_heartbeat_periodic()" freq="1." autorun="TRUE"/>
+  <makefile target="ap">
+    <configure name="UART_HEARTBEAT_PORT" default="UART1" case="upper|lower"/>
+    <configure name="UART_HEARTBEAT_BAUD" default="B115200"/>
+    <define name="USE_$(UART_HEARTBEAT_PORT_UPPER)"/>
+    <define name="$(UART_HEARTBEAT_PORT_UPPER)_BAUD" value="$(UART_HEARTBEAT_BAUD)"/>
+    <define name="UART_HEARTBEAT_PORT" value="$(UART_HEARTBEAT_PORT_LOWER)"/>
+    <file name="uart_heartbeat.c"/>
+  </makefile>
+</module>
