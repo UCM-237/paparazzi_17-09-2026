@@ -112,7 +112,7 @@
     </block>
     -->
     <block name="gvf_rhomboid" strip_icon="oval.png">
-      <call fun="gvf_romboid_wp(WP_RHOMBOID, gvf_romboid_par.r)"/>
+      <call fun="gvf_rhomboid_wp(WP_RHOMBOID, gvf_rhomboid_par.r)"/>
     </block>
     
     <block name="gvf_square" strip_icon="oval.png">

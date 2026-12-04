@@ -22,6 +22,13 @@
 # Preprocessing of XML configuration files
 
 PAPARAZZI_SRC ?= $(shell pwd)
+ifeq ($(PAPARAZZI_HOME),)
+PAPARAZZI_HOME=$(PAPARAZZI_SRC)
+endif
+# export the PAPARAZZI environment to sub-make (as the top Makefile does), so
+# that 'make -f Makefile.ac ...' also works when they are not set in the shell
+export PAPARAZZI_SRC
+export PAPARAZZI_HOME
 
 include conf/Makefile.local
 

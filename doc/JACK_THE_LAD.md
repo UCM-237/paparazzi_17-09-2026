@@ -134,7 +134,7 @@ A new computer needs Ubuntu 24.04, about 20 packages, the repository and one `ma
 
 | Item | Minimum | Notes |
 | --- | --- | --- |
-| Operating system | Ubuntu 24.04 LTS (64-bit PC) | Other versions may work but were not tested. Windows: use WSL2 with Ubuntu 24.04. |
+| Operating system | Ubuntu 24.04 LTS (64-bit PC) | Debian 13 also works, without the PPA (see the Debian 13 alternative below). Other versions may work but were not tested. Windows: use WSL2 with Ubuntu 24.04. |
 | Processor | Any x86-64 | No AVX needed any more. |
 | Memory | 4 GB | 8 GB is comfortable with the simulator and PprzGCS open. |
 | Disk | 10 GB free | The repository with submodules is about 3 GB; build outputs add more. |
@@ -251,6 +251,48 @@ make paparazzi                      # the Paparazzi Center, running in the conta
 ```
 
 Plug in boards before starting the container: it only sees the serial ports present at start. Being in the `docker` group is equivalent to having administrator rights on the computer.
+
+### Alternative: Debian 13 (trixie), without the PPA
+
+The Paparazzi PPA is for Ubuntu only. On Debian 13 the same setup works with three replacements: the Ivy C library built from its sources, ivy-python from PyPI and the PprzGCS AppImage. JSBSim is not needed for the rovers. Tested on Debian 13.8: `make`, all the rovers (`ap` and `nps`), the simulation test with PprzGCS, and the Ivy relays test.
+
+1. Packages. Same list as Step 1 without the PPA packages (`pprzgcs paparazzi-jsbsim ivy-c-dev ivy-python`) and without `libpcre3-dev`, which Debian 13 no longer has; plus `libreadline-dev` (Ivy tools), `python3-pip` and `proj-data` (PprzGCS map):
+
+   ```bash
+   sudo apt-get install -y dfu-util make cmake gcc g++ git bzip2 bc pkg-config libgsl-dev libusb-dev \
+       libpcre2-dev libxml2-dev libglib2.0-dev libsdl1.2-dev libreadline-dev \
+       python-is-python3 python3-lxml python3-numpy python3-yaml python3-unidecode python3-serial \
+       python3-pyqt5 python3-pyqt5.qtsvg python3-pyqtgraph python3-wxgtk4.0 libsdl2-2.0-0 speech-dispatcher \
+       gcc-arm-none-eabi libnewlib-arm-none-eabi gdb-multiarch python3-pip proj-data
+   ```
+
+   Debian's ARM compiler is GCC 14.2; it builds every rover of this branch.
+
+2. Ivy C library. Build it without `-march=x86-64-v3`, its default, which needs AVX2 and would crash on CPUs such as the lab's Core i3-550 (`X86_64_CFLAGS=` empty, as in its own Debian packaging). It installs in `/usr/local`:
+
+   ```bash
+   cd ~ && git clone https://gitlab.com/ivybus/ivy-c.git
+   cd ivy-c/src && make all X86_64_CFLAGS= && sudo make install X86_64_CFLAGS= && sudo ldconfig
+   ```
+
+3. ivy-python, **version 3.3**. Version 4.0, the default on PyPI, does not work with `sw/lib/python/pprzground/ivybus.py` (`AttributeError: 'tuple' object has no attribute 'values'`). The ground programs run with `/usr/bin/python3`, so install it for the system Python:
+
+   ```bash
+   sudo pip install --break-system-packages "ivy-python==3.3"
+   ```
+
+4. PprzGCS. Download `PprzGCS_v1.2.2-x86_64.AppImage` from the PprzGCS releases on GitHub (paparazzi/PprzGCS), extract it in `/opt/pprzgcs/` (no FUSE needed) and start it through a small `pprzgcs` script, which the Paparazzi sessions call. The script loads Debian's OpenSSL library first: the one inside the AppImage (OpenSSL 3.0) is too old for Debian's (3.5), and without it PprzGCS cannot download map tiles (HTTPS).
+
+   ```bash
+   sudo mkdir -p /opt/pprzgcs && sudo mv PprzGCS_v1.2.2-x86_64.AppImage /opt/pprzgcs/
+   cd /opt/pprzgcs && sudo chmod +x PprzGCS_v1.2.2-x86_64.AppImage && sudo ./PprzGCS_v1.2.2-x86_64.AppImage --appimage-extract > /dev/null
+   printf '#!/bin/sh\nexport LD_PRELOAD=/lib/x86_64-linux-gnu/libcrypto.so.3\nexec /opt/pprzgcs/squashfs-root/AppRun "$@"\n' | sudo tee /usr/local/bin/pprzgcs
+   sudo chmod +x /usr/local/bin/pprzgcs
+   ```
+
+   Without `proj-data` (item 1), all the waypoints are drawn at the same point.
+
+Then continue with Step 2. The simulation test `tests/ground/sim_session.py --gcs` starts PprzGCS off-screen, which the AppImage cannot do (it only has the X11 plugin): on a computer without a display, run it under `xvfb-run -a`.
 
 ## Part 4. Running a simulation
 

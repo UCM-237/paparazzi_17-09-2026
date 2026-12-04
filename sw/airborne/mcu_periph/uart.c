@@ -142,7 +142,7 @@ void uart_periph_init(struct uart_periph *p)
   p->device.get_byte = (get_byte_t) uart_getch;
   p->device.set_baudrate = (set_baudrate_t) uart_periph_set_baudrate;
 
-#if PERIODIC_TELEMETRY
+#if PERIODIC_TELEMETRY && (USE_UART0 || USE_UART1 || USE_UART2 || USE_UART3 || USE_UART4 || USE_UART5 || USE_UART6 || USE_UART7 || USE_UART8)
   // the first to register do it for the others
   register_periodic_telemetry(DefaultPeriodic, PPRZ_MSG_ID_UART_ERRORS, send_uart_err);
 #endif

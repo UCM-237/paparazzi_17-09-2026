@@ -78,7 +78,7 @@
     </block>
 
     <block key="s" name="Standby" strip_button="Standby" strip_icon="home.png" group="home">
-      <call fun="gvf_romboid_wp(WP_RHOMBOID, gvf_romboid_par.r)"/>
+      <call fun="gvf_rhomboid_wp(WP_RHOMBOID, gvf_rhomboid_par.r)"/>
     </block>
     
     <block name="line_to_HOME" strip_icon="home_drop.png"> 
@@ -90,7 +90,7 @@
     </block>
     
     <block name="gvf_rhomboid" strip_icon="oval.png">
-      <call fun="gvf_romboid_wp(WP_RHOMBOID, gvf_romboid_par.r)"/>
+      <call fun="gvf_rhomboid_wp(WP_RHOMBOID, gvf_rhomboid_par.r)"/>
     </block>
     
     <block name="gvf_lpnorm" strip_icon="oval.png">
