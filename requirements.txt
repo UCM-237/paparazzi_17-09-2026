@@ -1,7 +1,7 @@
 lxml
 numpy
 scipy
-ivy-python
+ivy-python<4  # 4.0 breaks sw/lib/python/pprzground/ivybus.py
 pyserial
 PyQt5
 PyQtWebEngine
