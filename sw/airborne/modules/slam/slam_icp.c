@@ -159,7 +159,14 @@ static const struct Icp2dConfig icp_config = {
 };
 
 /** The two scans: the previous keyframe (indexed, target) and the new one (source) */
+#if USE_CHIBIOS_RTOS
+/* 14 kB (360 bins) used only by the CPU: in the core-coupled RAM of the F4 (CCM, no DMA), which
+ * leaves the main SRAM to the drivers and the SD card logger */
+#include "mcu_periph/ram_arch.h"
+static IN_FAST_SECTION_CLEAR(struct Icp2dScan scans[2]);
+#else
 static struct Icp2dScan scans[2];
+#endif
 static struct Icp2dScan *target = &scans[0];
 static struct Icp2dScan *source = &scans[1];
 static bool have_target = false;
@@ -169,19 +176,15 @@ static struct Icp2dMatch match;
 static struct SlamIcpResult job;   ///< result being built
 static uint32_t job_start_us;      ///< when the job started (latency)
 
-/** Results waiting for the telemetry */
+/** The last SLAM_ICP_QUEUE results, for the telemetry: a ring numbered by queue_count; each link
+ *  (radio, SD card, companion computer) reads it at its own pace, from its own position */
 static struct SlamIcpResult queue[SLAM_ICP_QUEUE];
-static uint8_t queue_head = 0;
-static uint8_t queue_tail = 0;
+static uint32_t queue_count = 0;     ///< results pushed so far
 
 static void push_result(const struct SlamIcpResult *r)
 {
-  uint8_t next = (queue_head + 1) % SLAM_ICP_QUEUE;
-  if (next == queue_tail) {
-    return;   // telemetry too slow: drop the newest (slam_icp.last is still updated)
-  }
-  queue[queue_head] = *r;
-  queue_head = next;
+  queue[queue_count % SLAM_ICP_QUEUE] = *r;
+  queue_count++;
 }
 
 /** One step of the job, timed */
@@ -324,20 +327,32 @@ void slam_icp_event(void)
 
 #if PERIODIC_TELEMETRY
 #include "modules/datalink/telemetry.h"
+#include "modules/datalink/telemetry_links.h"
 
-/** One queued result per call */
+static uint32_t queue_sent[TELEMETRY_LINKS_MAX];   ///< number of the next result to send, per link
+static void *queue_devs[TELEMETRY_LINKS_MAX];
+
+/** One result per call and link, oldest first; a link that falls more than SLAM_ICP_QUEUE behind
+ *  loses the oldest (slam_icp.last is always the latest) */
 static void send_slam_icp(struct transport_tx *trans, struct link_device *dev)
 {
-  if (queue_tail == queue_head) {
+  int8_t link = telemetry_link_slot(queue_devs, TELEMETRY_LINKS_MAX, dev);
+  if (link < 0) {
     return;
   }
-  struct SlamIcpResult *r = &queue[queue_tail];
+  if (queue_count - queue_sent[link] > SLAM_ICP_QUEUE) {
+    queue_sent[link] = queue_count - SLAM_ICP_QUEUE;
+  }
+  if (queue_sent[link] == queue_count) {
+    return;
+  }
+  struct SlamIcpResult *r = &queue[queue_sent[link] % SLAM_ICP_QUEUE];
   pprz_msg_send_SLAM_ICP(trans, dev, AC_ID, &r->kf_id, &r->stamp_ms, &r->duration_ms,
                          &r->stamp_prev_ms, &r->duration_prev_ms, &r->x, &r->y, &r->theta,
                          &r->guess_x, &r->guess_y, &r->guess_theta, &r->inlier_ratio, &r->rmse,
                          &r->conditioning, &r->iterations, &r->nb_points, &r->status, &r->cpu_us,
                          &r->latency_us, &r->max_step_us, &slam_icp.nb_busy);
-  queue_tail = (queue_tail + 1) % SLAM_ICP_QUEUE;
+  queue_sent[link]++;
 }
 #endif
 

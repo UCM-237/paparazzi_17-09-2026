@@ -22,7 +22,11 @@
 
 #include "mcu_periph/uart.h"
 
-#if PERIODIC_TELEMETRY && (USE_UART0 || USE_UART1 || USE_UART2 || USE_UART3 || USE_UART4 || USE_UART5 || USE_UART6 || USE_UART7 || USE_UART8)
+/* UART error telemetry: only with periodic telemetry and at least one UART (in NPS an airframe
+ * may build this file with no UART at all, through a module that depends on uart) */
+#define UART_ERR_TELEMETRY (PERIODIC_TELEMETRY && (USE_UART0 || USE_UART1 || USE_UART2 || USE_UART3 || USE_UART4 || USE_UART5 || USE_UART6 || USE_UART7 || USE_UART8))
+
+#if UART_ERR_TELEMETRY
 #include "modules/datalink/telemetry.h"
 
 static void send_uartx_err(struct transport_tx *trans, struct link_device *dev, struct uart_periph* uart)
@@ -72,7 +76,7 @@ struct uart_periph uart7;
 struct uart_periph uart8;
 #endif
 
-#if PERIODIC_TELEMETRY
+#if UART_ERR_TELEMETRY
 static void send_uart_err(struct transport_tx *trans __attribute__ ((unused)),
                           struct link_device *dev __attribute__ ((unused)))
 {
@@ -142,7 +146,7 @@ void uart_periph_init(struct uart_periph *p)
   p->device.get_byte = (get_byte_t) uart_getch;
   p->device.set_baudrate = (set_baudrate_t) uart_periph_set_baudrate;
 
-#if PERIODIC_TELEMETRY && (USE_UART0 || USE_UART1 || USE_UART2 || USE_UART3 || USE_UART4 || USE_UART5 || USE_UART6 || USE_UART7 || USE_UART8)
+#if UART_ERR_TELEMETRY
   // the first to register do it for the others
   register_periodic_telemetry(DefaultPeriodic, PPRZ_MSG_ID_UART_ERRORS, send_uart_err);
 #endif

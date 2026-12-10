@@ -43,7 +43,6 @@ struct SlamTelemetry {
   uint32_t nb_gyro;
   uint32_t nb_fix;          ///< GPS fixes received
   uint32_t fix_ms;          ///< autopilot time of the last fix [ms]
-  uint32_t sent_fix;        ///< nb_fix of the last SLAM_GPS sent
 };
 
 extern struct SlamTelemetry slam_telemetry;

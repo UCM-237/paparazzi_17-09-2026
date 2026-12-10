@@ -90,13 +90,20 @@ static void send_slam_odom(struct transport_tx *trans, struct link_device *dev)
                           &heading, &slam_telemetry.nb_gyro);
 }
 
-/** Sent only when there is a new fix since the last message */
+#include "modules/datalink/telemetry_links.h"
+
+/** nb_fix of the last SLAM_GPS sent, per link (radio, SD card, companion...) */
+static uint32_t sent_fix[TELEMETRY_LINKS_MAX];
+static void *sent_fix_devs[TELEMETRY_LINKS_MAX];
+
+/** Sent only when there is a new fix since the last message on this link */
 static void send_slam_gps(struct transport_tx *trans, struct link_device *dev)
 {
-  if (slam_telemetry.nb_fix == slam_telemetry.sent_fix) {
+  int8_t link = telemetry_link_slot(sent_fix_devs, TELEMETRY_LINKS_MAX, dev);
+  if (link < 0 || slam_telemetry.nb_fix == sent_fix[link]) {
     return;
   }
-  slam_telemetry.sent_fix = slam_telemetry.nb_fix;
+  sent_fix[link] = slam_telemetry.nb_fix;
   int32_t hmsl = last_fix.hmsl;
   pprz_msg_send_SLAM_GPS(trans, dev, AC_ID,
                          &slam_telemetry.fix_ms, &last_fix.tow,
@@ -124,7 +131,6 @@ void slam_telemetry_init(void)
   slam_telemetry.gyro_r = 0.f;
   slam_telemetry.nb_gyro = 0;
   slam_telemetry.nb_fix = 0;
-  slam_telemetry.sent_fix = 0;
 
   AbiBindMsgIMU_GYRO(SLAM_TELEMETRY_GYRO_ID, &gyro_ev, gyro_cb);
   AbiBindMsgGPS(SLAM_TELEMETRY_GPS_ID, &gps_ev, gps_cb);

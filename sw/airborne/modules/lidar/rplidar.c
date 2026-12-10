@@ -69,10 +69,13 @@ static void rplidar_send_telemetry(struct transport_tx *trans, struct link_devic
 }
 
 #if RPLIDAR_SEND_SCAN
+#include "modules/datalink/telemetry_links.h"
+
 /** Whole revolution being sent, one chunk per call so that the radio link
  *  gets a steady load: with a telemetry period T, one scan every
- *  T * nb_chunks seconds. */
-static struct {
+ *  T * nb_chunks seconds. One per link (radio, SD card, companion
+ *  computer...), so that each gets whole scans at its own rate. */
+struct RplidarScanTx {
   uint16_t bins[RPLIDAR_NB_BINS];
   uint32_t stamp;
   uint16_t duration;
@@ -80,33 +83,40 @@ static struct {
   uint32_t rev;       ///< nb_revs of the scan being sent
   uint8_t chunk;      ///< next chunk to send
   bool busy;
-} scan_tx;
+};
+static struct RplidarScanTx scan_txs[TELEMETRY_LINKS_MAX];
+static void *scan_tx_devs[TELEMETRY_LINKS_MAX];
 
 #define RPLIDAR_NB_CHUNKS ((RPLIDAR_NB_BINS + RPLIDAR_SCAN_CHUNK - 1) / RPLIDAR_SCAN_CHUNK)
 
 static void rplidar_send_scan(struct transport_tx *trans, struct link_device *dev)
 {
-  if (!scan_tx.busy) {
-    if (rplidar.status != RPLIDAR_SCANNING || rplidar.nb_revs == 0 || rplidar.nb_revs == scan_tx.rev) {
+  int8_t link = telemetry_link_slot(scan_tx_devs, TELEMETRY_LINKS_MAX, dev);
+  if (link < 0) {
+    return;   // more links than TELEMETRY_LINKS_MAX
+  }
+  struct RplidarScanTx *tx = &scan_txs[link];
+  if (!tx->busy) {
+    if (rplidar.status != RPLIDAR_SCANNING || rplidar.nb_revs == 0 || rplidar.nb_revs == tx->rev) {
       return;   // no new revolution
     }
-    memcpy(scan_tx.bins, rplidar.scan.bins, sizeof(scan_tx.bins));
-    scan_tx.stamp = rplidar.scan_stamp_ms;
-    scan_tx.duration = rplidar.scan_duration_ms;
-    scan_tx.rev = rplidar.nb_revs;
-    scan_tx.scan_id++;
-    scan_tx.chunk = 0;
-    scan_tx.busy = true;
+    memcpy(tx->bins, rplidar.scan.bins, sizeof(tx->bins));
+    tx->stamp = rplidar.scan_stamp_ms;
+    tx->duration = rplidar.scan_duration_ms;
+    tx->rev = rplidar.nb_revs;
+    tx->scan_id++;
+    tx->chunk = 0;
+    tx->busy = true;
   }
   uint8_t nb_chunks = RPLIDAR_NB_CHUNKS;
-  uint16_t first = scan_tx.chunk * RPLIDAR_SCAN_CHUNK;
+  uint16_t first = tx->chunk * RPLIDAR_SCAN_CHUNK;
   uint16_t nb_bins = RPLIDAR_NB_BINS;
   uint8_t n = (uint8_t)Min(RPLIDAR_SCAN_CHUNK, RPLIDAR_NB_BINS - first);
-  pprz_msg_send_RPLIDAR_SCAN(trans, dev, AC_ID, &scan_tx.scan_id, &scan_tx.stamp, &scan_tx.duration,
-                             &scan_tx.chunk, &nb_chunks, &first, &nb_bins, n, &scan_tx.bins[first]);
-  scan_tx.chunk++;
-  if (scan_tx.chunk >= nb_chunks) {
-    scan_tx.busy = false;
+  pprz_msg_send_RPLIDAR_SCAN(trans, dev, AC_ID, &tx->scan_id, &tx->stamp, &tx->duration,
+                             &tx->chunk, &nb_chunks, &first, &nb_bins, n, &tx->bins[first]);
+  tx->chunk++;
+  if (tx->chunk >= nb_chunks) {
+    tx->busy = false;
   }
 }
 #endif
