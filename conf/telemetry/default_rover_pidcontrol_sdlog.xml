@@ -48,8 +48,7 @@
       <message name="GVF"                    period="0.5"/>
       <message name="LIDAR"                  period="0.05"/>
       <message name="RPLIDAR"                period="0.5"/>
-      <!-- RPLIDAR_SCAN is in the FlightRecorder process only: the chunks of a scan are
-           shared by all the processes, so it cannot be on the radio as well -->
+      <!-- RPLIDAR_SCAN (8 KB/s) is in the FlightRecorder process only: too much for the radio -->
       <message name="SLAM_ODOM"              period="0.1"/>
       <message name="SLAM_GPS"               period="0.05"/>
       <message name="SLAM_TRUTH"             period="0.1"/>

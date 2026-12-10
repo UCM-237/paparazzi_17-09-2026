@@ -6,8 +6,9 @@
   - extra_dl on UART5 at 460800 baud, to the Pi (instead of serial_com): the Extra telemetry
     process (telemetry/rover_slam_pi.xml) sends it the scans and raw sensors, and it sends back
     datalink messages. In NPS, extra_dl goes over UDP1 (127.0.0.1, out 4244, in 4245).
-  - the SLAM messages go only to the Pi: their senders keep one state for all links (chunks
-    of a scan, new GPS fixes, queued ICP results), so they cannot also go to the XBee.
+  - the SLAM messages go only to the Pi (too much for the XBee).
+  - UART TX buffers of 512 bytes (default 256): a scan chunk is about 200 bytes and a whole
+    cycle of SLAM messages up to about 430, so with 256 some would not fit and be dropped.
 
   Rover_Lidar: Rover_UCM (rover_ucm_pepa_para_revistas.xml) plus a Slamtec RPLIDAR C1.
   Everything else is the same as Rover_UCM; keep it in sync when Rover_UCM changes.
@@ -34,6 +35,7 @@
       </module>
       <!-- The C1 sends 25 kB/s: 1024 bytes give 40 ms of margin to the event loop -->
       <define name="UART_RX_BUFFER_SIZE" value="1024"/>
+      <define name="UART_TX_BUFFER_SIZE" value="512"/>
     </target>
     
     <target name="nps" board="pc">
