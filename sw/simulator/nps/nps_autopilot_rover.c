@@ -151,7 +151,8 @@ void nps_autopilot_run_step(double time)
   }
 #endif
 
-#if USE_GPS
+#if USE_GPS && defined(GPS_SIM_NPS_H)
+  // only with the simulated GPS (not with gps_datalink fed by an external positioning system)
   if (nps_sensors_gps_available()) {
     gps_feed_value();
     main_ap_event();

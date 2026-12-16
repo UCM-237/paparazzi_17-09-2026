@@ -112,8 +112,9 @@ static void on_WORLD_ENV(IvyClientPtr app __attribute__((unused)),
   /* set new time factor */
   nps_set_time_factor(atof(argv[5]));
 
-#if USE_GPS
-  // directly set gps fix in modules/gps/gps_sim_nps.h
+#if USE_GPS && defined(GPS_SIM_NPS_H)
+  // directly set gps fix in modules/gps/gps_sim_nps.h (only with the simulated GPS: not with
+  // another one, such as gps_datalink fed by an external positioning system)
   gps_has_fix = atoi(argv[6]); // gps_availability
 #endif
 

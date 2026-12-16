@@ -84,7 +84,13 @@ struct RplidarScanTx {
   uint8_t chunk;      ///< next chunk to send
   bool busy;
 };
+#if USE_CHIBIOS_RTOS
+/* about 2 kB used only by the CPU: in the core-coupled RAM of the F4 (CCM), the main SRAM is full */
+#include "mcu_periph/ram_arch.h"
+static IN_FAST_SECTION_CLEAR(struct RplidarScanTx scan_txs[TELEMETRY_LINKS_MAX]);
+#else
 static struct RplidarScanTx scan_txs[TELEMETRY_LINKS_MAX];
+#endif
 static void *scan_tx_devs[TELEMETRY_LINKS_MAX];
 
 #define RPLIDAR_NB_CHUNKS ((RPLIDAR_NB_BINS + RPLIDAR_SCAN_CHUNK - 1) / RPLIDAR_SCAN_CHUNK)

@@ -11,6 +11,11 @@
      cycle of SLAM messages up to about 430, so with 256 some would not fit and be dropped
    - the two scans of slam_icp (14 kB) go to the CCM RAM (ChibiOS), the main SRAM is full
   The SD card records the SLAM messages too (FlightRecorder process).
+   - navigation without GNSS: the Pi sends the SLAM pose back as REMOTE_GPS_LOCAL to gps_datalink,
+     the PRIMARY GPS; the u-blox is the SECONDARY one, used when the SLAM pose stops for 2 s
+     (multi GPS AUTO: at equal fix the datalink GPS wins with GPS_DATALINK_NUM_SV satellites).
+     In NPS the datalink GPS is the only GPS and the INS and AHRS are not bypassed: the rover
+     navigates on the SLAM pose alone, as without GNSS.
 
   Rover Pepa (Matek F405-WSE, ICM42688 IMU) running ChibiOS, with logging
   on the SD card.
@@ -41,6 +46,12 @@
         <configure name="EXTRA_DL_PORT" value="UART4"/>
         <configure name="EXTRA_DL_BAUD" value="B460800"/>
       </module>
+      <!-- the SLAM pose from the Pi is the primary GPS, the u-blox (UART3) the fallback -->
+      <configure name="PRIMARY_GPS" value="datalink"/>
+      <configure name="SECONDARY_GPS" value="ublox"/>
+      <module name="gps" type="datalink">
+        <define name="GPS_DATALINK_NUM_SV" value="99"/>
+      </module>
       <module name="radio_control" type="sbus">
         <configure name="SBUS_PORT" value="UART2"/>
       </module>
@@ -60,12 +71,14 @@
     <target name="nps" board="pc">
       <module name="radio_control" type="ppm"/>
       <module name="fdm"           type="rover"/>
-      <define name="NPS_BYPASS_AHRS" value="TRUE"/>
-      <define name="NPS_BYPASS_INS"  value="TRUE"/>
+      <!-- real AHRS and INS, and the SLAM pose as the only GPS: navigation without GNSS -->
+      <define name="NPS_BYPASS_AHRS" value="FALSE"/>
+      <define name="NPS_BYPASS_INS"  value="FALSE"/>
       <!-- the Pi (or its emulation on the PC) over UDP -->
       <module name="extra_dl">
         <configure name="EXTRA_DL_PORT" value="UDP1"/>
       </module>
+      <module name="gps" type="datalink"/>
     </target>    
     
     <!-- Same board module as matek_f405 but with another IMU -->

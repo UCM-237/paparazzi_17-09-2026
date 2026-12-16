@@ -47,6 +47,12 @@
 struct GpsState gps_datalink;
 static struct LtpDef_i ltp_def;
 
+/** Satellites reported by the datalink GPS. With a second GPS in AUTO multi GPS mode, at equal fix the
+ *  one with more satellites is used: set it above the real receiver's to keep the datalink one first */
+#ifndef GPS_DATALINK_NUM_SV
+#define GPS_DATALINK_NUM_SV 7
+#endif
+
 /** GPS initialization */
 void gps_datalink_init(void)
 {
@@ -102,7 +108,7 @@ static void gps_datalink_publish(uint32_t tow, struct EnuCoor_f *enu_pos, struct
   gps_datalink.course = (int32_t)(course*1e7);
   SetBit(gps_datalink.valid_fields, GPS_VALID_COURSE_BIT);
 
-  gps_datalink.num_sv = 7;
+  gps_datalink.num_sv = GPS_DATALINK_NUM_SV;
   gps_datalink.tow = tow;
   gps_datalink.fix = GPS_FIX_3D; // set 3D fix to true
 
